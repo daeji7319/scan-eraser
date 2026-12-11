@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f12">
+<title>필기 지우기</title>
+<style>
+:root{
+  --bg:#0d0f12; --panel:#171a1f; --panel2:#202530; --line:#2d343f;
+  --text:#eef2f7; --text2:#c3cbd6; --muted:#8f9aa8;
+  --accent:#e0a94a; --accent-ink:#1a1408;
+  --btn:#f2f5f9; --btn-ink:#0b0d10;
+  --danger:#e06a5a;
+  --shade:0 0 0 1px rgba(255,255,255,.06), 0 8px 24px rgba(0,0,0,.45);
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#eef0f3; --panel:#ffffff; --panel2:#f1f3f6; --line:#d5dbe3;
+    --text:#14171c; --text2:#3a424e; --muted:#65707e;
+    --accent:#a86f14; --accent-ink:#fff8ea;
+    --btn:#14171c; --btn-ink:#ffffff;
+    --danger:#b8402f;
+    --shade:0 0 0 1px rgba(0,0,0,.06), 0 8px 22px rgba(16,24,40,.12);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  font-size:14px;line-height:1.35;overscroll-behavior:none;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+button:disabled{opacity:.35}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+
+/* ---------- top bar ---------- */
+header{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;
+  padding:calc(6px + env(safe-area-inset-top)) 12px 6px;height:calc(50px + env(safe-area-inset-top));
+  background:var(--bg);border-bottom:1px solid var(--line);
+}
+.brand{font-size:15px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
+.pcount{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.spacer{flex:1 1 auto;min-width:0}
+.ibtn{
+  width:38px;height:38px;display:grid;place-items:center;border-radius:11px;
+  color:var(--text2);background:transparent;
+}
+.ibtn:active{background:var(--panel2)}
+.ibtn svg{width:20px;height:20px;display:block}
+.pill{
+  height:34px;padding:0 12px;border-radius:11px;background:var(--panel2);
+  border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--text2);
+  white-space:nowrap;
+}
+.pill.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* ---------- stage ---------- */
+#stage{
+  position:relative;flex:1 1 auto;min-height:0;overflow:hidden;
+  background:
+    radial-gradient(circle at 50% 0%,rgba(255,255,255,.045),transparent 60%),
+    var(--bg);
+  touch-action:none;
+}
+@media (prefers-color-scheme: light){
+  #stage{background:radial-gradient(circle at 50% 0%,#fff,transparent 65%),var(--bg)}
+}
+#frame{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  transform-origin:center center;will-change:transform;
+  box-shadow:var(--shade);border-radius:2px;
+}
+#disp,#ov{display:block;border-radius:2px}
+#ov{position:absolute;inset:0;pointer-events:none}
+#empty{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;padding:24px;text-align:center;
+}
+#empty .hold{
+  width:100%;max-width:320px;border:1.5px dashed var(--line);border-radius:18px;
+  padding:22px 16px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+#empty h2{margin:0;font-size:16px;font-weight:700}
+#empty p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.cta{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;height:50px;border-radius:14px;font-size:14.5px;font-weight:700;
+  background:var(--btn);color:var(--btn-ink);
+}
+.cta.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.cta svg{width:20px;height:20px}
+#busy{
+  position:absolute;left:50%;bottom:10px;transform:translateX(-50%);
+  background:rgba(0,0,0,.72);color:#fff;font-size:11.5px;font-weight:600;
+  padding:5px 11px;border-radius:99px;display:none;pointer-events:none;
+}
+@media (prefers-color-scheme: light){#busy{background:rgba(20,23,28,.82)}}
+#zoomChip{
+  position:absolute;right:10px;bottom:10px;height:30px;padding:0 11px;border-radius:9px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--text2);
+  font-size:11.5px;font-weight:700;display:none;
+}
+#toast{
+  position:absolute;left:50%;top:10px;transform:translate(-50%,-14px);
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:11px;
+  opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;white-space:nowrap;
+  box-shadow:var(--shade);z-index:9;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- page strip ---------- */
+#stripWrap{flex:0 0 auto;border-top:1px solid var(--line);background:var(--bg)}
+#strip{
+  display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:8px 12px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+#strip::-webkit-scrollbar{display:none}
+.pg{
+  position:relative;flex:0 0 auto;width:46px;height:58px;border-radius:9px;
+  border:1.5px solid var(--line);background:var(--panel2);overflow:hidden;display:grid;place-items:center;
+}
+.pg canvas{width:100%;height:100%;object-fit:cover;display:block}
+.pg.active{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.pg .n{
+  position:absolute;left:3px;bottom:2px;font-size:9.5px;font-weight:800;color:#fff;
+  background:rgba(0,0,0,.55);border-radius:4px;padding:0 3px;line-height:13px;
+}
+.pgadd{
+  flex:0 0 auto;width:46px;height:58px;border-radius:9px;border:1.5px dashed var(--line);
+  color:var(--muted);display:grid;place-items:center;
+}
+.pgadd svg{width:20px;height:20px}
+
+/* ---------- panel ---------- */
+#panelOuter{
+  flex:0 0 auto;background:var(--panel);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+#tabs{display:flex;gap:4px;padding:7px 10px 0}
+#tabs button{
+  flex:1 1 0;height:34px;border-radius:9px;font-size:13px;font-weight:700;color:var(--muted);
+}
+#tabs button.on{background:var(--panel2);color:var(--text)}
+#panel{max-height:42vh;overflow-y:auto;padding:10px 14px 12px;overscroll-behavior:contain}
+.tab{display:none}
+.tab.on{display:block}
+
+.row{display:flex;align-items:center;gap:10px;margin:0 0 9px}
+.row:last-child{margin-bottom:0}
+.lbl{flex:0 0 auto;font-size:12.5px;font-weight:650;color:var(--text2);width:74px}
+.val{flex:0 0 auto;width:38px;text-align:right;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+input[type=range]{
+  -webkit-appearance:none;appearance:none;flex:1 1 auto;min-width:0;height:26px;background:transparent;margin:0;
+}
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:99px;background:var(--line);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--accent);
+  border:3px solid var(--panel);box-shadow:0 1px 4px rgba(0,0,0,.4);margin-top:-9px;
+}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:var(--line)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:3px solid var(--panel);border-radius:50%;background:var(--accent)}
+
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{
+  flex:1 1 0;min-width:0;height:42px;border-radius:11px;border:1.5px solid var(--line);
+  background:var(--panel2);color:var(--text2);font-size:12px;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+}
+.seg button svg{width:18px;height:18px}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seg.wide button{height:38px;flex-direction:row;gap:6px;font-size:12.5px}
+.seg.wide button svg{width:16px;height:16px}
+
+.switch{
+  flex:0 0 auto;width:48px;height:28px;border-radius:99px;background:var(--line);
+  position:relative;transition:background .15s;
+}
+.switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+  background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.35);
+}
+.switch.on{background:var(--accent)}
+.switch.on::after{transform:translateX(20px)}
+.swrow{display:flex;align-items:center;gap:10px;padding:2px 0 8px}
+.swrow .txt{flex:1 1 auto;min-width:0}
+.swrow .t1{font-size:13px;font-weight:700}
+.swrow .t2{font-size:11.5px;color:var(--muted)}
+
+.btnrow{display:flex;gap:8px}
+.btn{
+  flex:1 1 0;height:48px;border-radius:13px;font-size:14px;font-weight:750;
+  background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;justify-content:center;gap:7px;
+}
+.btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);font-weight:650;font-size:13px}
+.btn svg{width:18px;height:18px}
+.btn.sm{height:40px;font-size:12.5px;font-weight:700;border-radius:10px}
+.note{font-size:11.5px;color:var(--muted);line-height:1.5;margin:8px 0 0}
+.note b{color:var(--text2)}
+.dots{display:flex;gap:6px;align-items:center;margin-top:10px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--line);display:block}
+.dots i.on{background:var(--accent)}
+
+/* ---------- wide ---------- */
+@media (min-width:680px){
+  #app{max-width:520px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="brand">필기 지우기</div>
+    <div class="pcount" id="pcount">0장</div>
+    <div class="spacer"></div>
+    <button id="cmpBtn" class="pill" aria-label="원본 비교, 누르고 있는 동안 원본 표시">원본</button>
+    <button id="undoBtn" class="ibtn" aria-label="실행취소" title="실행취소">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+    </button>
+    <button id="redoBtn" class="ibtn" aria-label="재실행" title="재실행">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+    </button>
+  </header>
+
+  <div id="stage">
+    <div id="frame"><canvas id="disp"></canvas><canvas id="ov"></canvas></div>
+
+    <div id="empty">
+      <div class="hold">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="opacity:.55"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l4.5-4.5 3.5 3.5 3-3L21 16"/></svg>
+        <h2>시험지·문제집 사진을 넣으세요</h2>
+        <p>색펜·형광펜·연필 필기를 지우고<br>깨끗한 백지 스캔본으로 만들어 드립니다.</p>
+      </div>
+      <button class="cta" id="pickBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M12 8v8"/></svg>
+        사진 가져오기
+      </button>
+      <button class="cta ghost" id="camBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg>
+        카메라로 촬영
+      </button>
+    </div>
+
+    <div id="busy">처리 중…</div>
+    <button id="zoomChip">화면 맞춤</button>
+    <div id="toast"></div>
+  </div>
+
+  <div id="stripWrap"><div id="strip"></div></div>
+
+  <div id="panelOuter">
+    <div id="tabs">
+      <button data-tab="auto" class="on">자동</button>
+      <button data-tab="tool">도구</button>
+      <button data-tab="save">저장</button>
+    </div>
+    <div id="panel">
+
+      <!-- 자동 -->
+      <section class="tab on" data-tab="auto">
+        <div class="seg wide" id="modeSeg">
+          <button data-mode="mono" class="on">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="7" r="4"/><circle cx="17" cy="17" r="4" opacity=".45"/></svg>흑백 문서</button>
+          <button data-mode="color">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="3.2" stroke="#e0603f"/><circle cx="15" cy="15" r="3.2" stroke="#3f7fe0"/></svg>컬러 보존</button>
+        </div>
+        <div class="row"><div class="lbl">그림자</div><input type="range" id="sShadow" min="0" max="100" value="70"><div class="val" id="vShadow">70</div></div>
+        <div class="row"><div class="lbl">색펜·형광</div><input type="range" id="sColor" min="0" max="100" value="80"><div class="val" id="vColor">80</div></div>
+        <div class="row"><div class="lbl">연필</div><input type="range" id="sPencil" min="0" max="100" value="55"><div class="val" id="vPencil">55</div></div>
+        <div class="swrow">
+          <div class="txt"><div class="t1">볼펜·밑줄 지우기</div><div class="t2">인쇄보다 긴 선·동그라미를 지웁니다</div></div>
+          <button class="switch on" id="swStroke" role="switch" aria-checked="true" aria-label="볼펜·밑줄 지우기"></button>
+        </div>
+        <button class="btn ghost sm" id="resetAuto">자동 설정 되돌리기</button>
+      </section>
+
+      <!-- 도구 -->
+      <section class="tab" data-tab="tool">
+        <div class="seg" id="toolSeg">
+          <button data-tool="erase" class="on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M15.5 3.5 20.5 8.5 10 19H5v-5z"/><path d="M9 10l5 5"/></svg>지우개</button>
+          <button data-tool="rect">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="3 2.6"/></svg>사각형</button>
+          <button data-tool="restore">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M3.5 4.5V9H8"/></svg>복원</button>
+          <button data-tool="pan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>이동</button>
+        </div>
+        <div class="row"><div class="lbl">브러시</div><input type="range" id="sBrush" min="8" max="160" value="44"><div class="val" id="vBrush">44</div></div>
+        <div class="btnrow">
+          <button class="btn ghost" id="undoBtn2">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>실행취소</button>
+          <button class="btn ghost" id="clearOps">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>손편집 지우기</button>
+        </div>
+        <p class="note"><b>복원</b>은 자동 필터가 지운 인쇄 글씨를 원본에서 되살립니다. 두 손가락으로 확대·이동할 수 있습니다.</p>
+      </section>
+
+      <!-- 저장 -->
+      <section class="tab" data-tab="save">
+        <div class="btnrow" style="margin-bottom:8px">
+          <button class="btn" id="savePng">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 19h16"/></svg>PNG 저장</button>
+          <button class="btn" id="savePdf">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4"/><path d="M9 15h6M9 18h4"/></svg>PDF 전체</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn ghost sm" id="rotBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>90° 회전</button>
+          <button class="btn ghost sm" id="delBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>이 페이지 삭제</button>
+        </div>
+        <p class="note"><b>흑백 문서</b>는 파일이 작고 인쇄가 깔끔합니다. 사진을 여러 장 넣으면 PDF 한 파일로 묶입니다.</p>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+<input type="file" id="camInput" accept="image/*" capture="environment" style="display:none">
+
+<script>
+(function(){
+"use strict";
+
+/* ============ refs ============ */
+const $ = s => document.querySelector(s);
+const disp = $("#disp"), ov = $("#ov"), stage = $("#stage"), frame = $("#frame");
+const dctx = disp.getContext("2d"), octx = ov.getContext("2d");
+const strip = $("#strip"), pcount = $("#pcount"), emptyEl = $("#empty");
+const busyEl = $("#busy"), toastEl = $("#toast"), zoomChip = $("#zoomChip");
+
+const MAXDIM = 1800;
+
+/* ============ state ============ */
+const S = {
+  pages: [], cur: -1, tool: "erase", brush: 44,
+  zoom: 1, ox: 0, oy: 0, showSrc: false, tab: "auto"
+};
+const O = { shadow: 70, color: 80, pencil: 55, mono: true, stroke: true, contrast: 50 };
+
+/* ============ canvas helpers ============ */
+function nc(w,h){ const c=document.createElement("canvas"); c.width=w; c.height=h; return c; }
+function c2(c){ return c.getContext("2d",{willReadFrequently:true}); }
+const buf = { stack:null, label:null };
+
+/* ============ image loading ============ */
+async function loadBitmap(file){
+  if(window.createImageBitmap){
+    try{ return await createImageBitmap(file,{imageOrientation:"from-image"}); }catch(e){}
+  }
+  return await new Promise((res,rej)=>{
+    const u=URL.createObjectURL(file); const im=new Image();
+    im.onload=()=>{ res(im); setTimeout(()=>URL.revokeObjectURL(u),1000); };
+    im.onerror=()=>rej(new Error("이미지를 읽을 수 없습니다"));
+    im.src=u;
+  });
+}
+
+async function addFiles(fileList){
+  const files = [...fileList].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|heif|bmp)$/i.test(f.name));
+  if(!files.length){ toast("이미지 파일이 아닙니다"); return; }
+  busy("불러오는 중…");
+  for(const f of files){
+    try{
+      const bmp = await loadBitmap(f);
+      const bw = bmp.width||bmp.naturalWidth, bh = bmp.height||bmp.naturalHeight;
+      const k = Math.min(1, MAXDIM/Math.max(bw,bh));
+      const w = Math.max(1,Math.round(bw*k)), h = Math.max(1,Math.round(bh*k));
+      const raw = nc(w,h); const rc = raw.getContext("2d");
+      rc.imageSmoothingQuality="high";
+      rc.drawImage(bmp,0,0,w,h);
+      const p = { raw, rot:0, src:null, norm:null, auto:null, restore:null, ops:[], uidx:0 };
+      buildSrc(p);
+      S.pages.push(p);
+    }catch(err){ console.warn(err); toast("일부 사진을 열지 못했습니다"); }
+  }
+  busy(null);
+  renderStrip();
+  if(S.pages.length) setPage(S.pages.length-1);
+}
+
+/* ============ geometry ============ */
+function buildSrc(p){
+  const r = ((p.rot%360)+360)%360;
+  const w = p.raw.width, h = p.raw.height;
+  const nw = (r%180===0)? w : h, nh = (r%180===0)? h : w;
+  const c = nc(nw,nh), x = c.getContext("2d");
+  x.save(); x.translate(nw/2,nh/2); x.rotate(r*Math.PI/180); x.drawImage(p.raw,-w/2,-h/2); x.restore();
+  p.src = c;
+}
+
+/* ============ shadow / paper normalisation ============ */
+function dilate(img,r){
+  const w=img.width,h=img.height,d=img.data;
+  const t=new Uint8ClampedArray(d.length);
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      let m0=0,m1=0,m2=0;
+      const a=Math.max(0,x-r), b=Math.min(w-1,x+r);
+      for(let k=a;k<=b;k++){ const i=(y*w+k)*4;
+        if(d[i]>m0)m0=d[i]; if(d[i+1]>m1)m1=d[i+1]; if(d[i+2]>m2)m2=d[i+2]; }
+      const o=(y*w+x)*4; t[o]=m0; t[o+1]=m1; t[o+2]=m2; t[o+3]=255;
+    }
+  }
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      let m0=0,m1=0,m2=0;
+      const a=Math.max(0,y-r), b=Math.min(h-1,y+r);
+      for(let k=a;k<=b;k++){ const i=(k*w+x)*4;
+        if(t[i]>m0)m0=t[i]; if(t[i+1]>m1)m1=t[i+1]; if(t[i+2]>m2)m2=t[i+2]; }
+      const o=(y*w+x)*4; d[o]=m0; d[o+1]=m1; d[o+2]=m2; d[o+3]=255;
+    }
+  }
+  return img;
+}
+function boxBlur(img,r){
+  const w=img.width,h=img.height,d=img.data;
+  if(r<1) return img;
+  const tmp=new Uint8ClampedArray(d.length);
+  const win=2*r+1;
+  for(let y=0;y<h;y++){
+    const row=y*w;
+    let s0=0,s1=0,s2=0;
+    for(let k=-r;k<=r;k++){ const x=Math.min(w-1,Math.max(0,k)); const i=(row+x)*4; s0+=d[i];s1+=d[i+1];s2+=d[i+2]; }
+    for(let x=0;x<w;x++){
+      const o=(row+x)*4; tmp[o]=s0/win; tmp[o+1]=s1/win; tmp[o+2]=s2/win; tmp[o+3]=255;
+      const xa=Math.min(w-1,Math.max(0,x-r)), xb=Math.min(w-1,Math.max(0,x+r+1));
+      const ia=(row+xa)*4, ib=(row+xb)*4;
+      s0+=d[ib]-d[ia]; s1+=d[ib+1]-d[ia+1]; s2+=d[ib+2]-d[ia+2];
+    }
+  }
+  for(let x=0;x<w;x++){
+    let s0=0,s1=0,s2=0;
+    for(let k=-r;k<=r;k++){ const y=Math.min(h-1,Math.max(0,k)); const i=(y*w+x)*4; s0+=tmp[i];s1+=tmp[i+1];s2+=tmp[i+2]; }
+    const win2=2*r+1;
+    for(let y=0;y<h;y++){
+      const o=(y*w+x)*4; d[o]=s0/win2; d[o+1]=s1/win2; d[o+2]=s2/win2; d[o+3]=255;
+      const ya=Math.min(h-1,Math.max(0,y-r)), yb=Math.min(h-1,Math.max(0,y+r+1));
+      const ia=(ya*w+x)*4, ib=(yb*w+x)*4;
+      s0+=tmp[ib]-tmp[ia]; s1+=tmp[ib+1]-tmp[ia+1]; s2+=tmp[ib+2]-tmp[ia+2];
+    }
+  }
+  return img;
+}
+
+function flatField(src, strength){
+  const W=src.width, H=src.height;
+  const sc = c2(src);
+  const sd = sc.getImageData(0,0,W,H);
+  const out = nc(W,H), oc = c2(out);
+  if(strength<=0.001){ oc.putImageData(sd,0,0); return out; }
+
+  const f = Math.max(2, Math.round(Math.min(W,H)/150));
+  const bw = Math.max(1,Math.ceil(W/f)), bh = Math.max(1,Math.ceil(H/f));
+  const small = nc(bw,bh), sc2 = small.getContext("2d");
+  sc2.imageSmoothingEnabled = true; sc2.imageSmoothingQuality = "high";
+  sc2.drawImage(src,0,0,bw,bh);
+  let bd = sc2.getImageData(0,0,bw,bh);
+  bd = dilate(bd, 2);
+  bd = boxBlur(bd, 2);
+
+  const tmp = nc(bw,bh); c2(tmp).putImageData(bd,0,0);
+  const bg = nc(W,H), bgc = bg.getContext("2d");
+  bgc.imageSmoothingEnabled = true; bgc.imageSmoothingQuality = "high";
+  bgc.drawImage(tmp,0,0,W,H);
+  const bgd = c2(bg).getImageData(0,0,W,H).data;
+  const d = sd.data, k = strength;
+
+  // 흰 종이 기준 화이트밸런스 (조명 색 제거) — 그림자 계산은 밝기로만 한다
+  let maxBg = 0;
+  for(let i=0;i<bgd.length;i+=4*37){
+    const l = 0.299*bgd[i]+0.587*bgd[i+1]+0.114*bgd[i+2];
+    if(l>maxBg) maxBg = l;
+  }
+  const thr = maxBg*0.86;
+  let sr=0,sg=0,sb=0,nw=0;
+  for(let i=0;i<d.length;i+=4*13){
+    const l = 0.299*bgd[i]+0.587*bgd[i+1]+0.114*bgd[i+2];
+    if(l>=thr){ sr+=d[i]; sg+=d[i+1]; sb+=d[i+2]; nw++; }
+  }
+  let gr=1, gg=1, gb=1;
+  if(nw>40){
+    sr/=nw; sg/=nw; sb/=nw;
+    const cl=v=>{ v=Math.max(0.80,Math.min(1.30,v)); return v; };
+    gr=cl(252/Math.max(40,sr)); gg=cl(252/Math.max(40,sg)); gb=cl(252/Math.max(40,sb));
+  }
+
+  for(let i=0;i<d.length;i+=4){
+    const bgl = 0.299*bgd[i]+0.587*bgd[i+1]+0.114*bgd[i+2];
+    let b = bgl<18 ? 18 : bgl;
+    let g = 255/b; if(g<1) g=1; if(g>2.9) g=2.9;
+    const kk = (1 + (g-1)*k);
+    let r = d[i]*kk*gr, g2 = d[i+1]*kk*gg, b2 = d[i+2]*kk*gb;
+    d[i]   = r>255?255:r;
+    d[i+1] = g2>255?255:g2;
+    d[i+2] = b2>255?255:b2;
+  }
+  oc.putImageData(sd,0,0);
+  return out;
+}
+
+/* ============ tone mapping + ink analysis ============ */
+function otsu(hist, total){
+  let sum=0; for(let i=0;i<256;i++) sum += i*hist[i];
+  let sumB=0, wB=0, best=0, bestVar=-1;
+  for(let t=0;t<256;t++){
+    wB += hist[t]; if(!wB) continue;
+    const wF = total-wB; if(!wF) break;
+    sumB += t*hist[t];
+    const mB = sumB/wB, mF = (sum-sumB)/wF;
+    const v = wB*wF*(mB-mF)*(mB-mF);
+    if(v>bestVar){ bestVar=v; best=t; }
+  }
+  return best;
+}
+
+function strokeFilter(Ln, W, H, maskT){
+  const N = W*H;
+  const mask = new Uint8Array(N);
+  let ink = 0;
+  for(let i=0;i<N;i++){ if(Ln[i]<maskT){ mask[i]=1; ink++; } }
+  if(ink < 240 || ink > N*0.55) return null;
+
+  if(!buf.label || buf.label.length < N){ buf.label = new Int32Array(N); buf.stack = new Int32Array(N); }
+  const label = buf.label, stack = buf.stack;
+  label.fill(0, 0, N);
+
+  const comps = [];
+  let id = 0;
+  for(let i=0;i<N;i++){
+    if(!mask[i] || label[i]) continue;
+    id++;
+    let sp=0; stack[sp++]=i; label[i]=id;
+    let x0=W, y0=H, x1=-1, y1=-1, area=0;
+    while(sp>0){
+      const j = stack[--sp];
+      const y = (j/W)|0, x = j - y*W;
+      area++;
+      if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+      if(x>0){ const k2=j-1; if(mask[k2]&&!label[k2]){ label[k2]=id; stack[sp++]=k2; } }
+      if(x<W-1){ const k2=j+1; if(mask[k2]&&!label[k2]){ label[k2]=id; stack[sp++]=k2; } }
+      if(y>0){ const k2=j-W; if(mask[k2]&&!label[k2]){ label[k2]=id; stack[sp++]=k2; } }
+      if(y<H-1){ const k2=j+W; if(mask[k2]&&!label[k2]){ label[k2]=id; stack[sp++]=k2; } }
+    }
+    comps.push({id, x0,y0, w:x1-x0+1, h:y1-y0+1, area});
+  }
+  if(comps.length < 25) return null;
+
+  const hs = [];
+  for(const c of comps){
+    if(c.area>=12 && c.h>=3 && c.h<=Math.min(H*0.35,140) && c.w<=W*0.6) hs.push(c.h);
+  }
+  if(hs.length < 15) return null;
+  hs.sort((a,b)=>a-b);
+  const h0 = hs[(hs.length>>1)];
+  if(h0 < 4) return null;
+
+  const rm = new Uint8Array(id+1);
+  let hits = 0;
+  for(const c of comps){
+    if(c.w >= W*0.72 || c.h >= H*0.72) continue;   // page-width rule / border
+    if(c.area > N*0.2) continue;                   // figure / photo
+    const fill = c.area / (c.w*c.h);
+    let kill = false;
+    if(c.w >= 3.0*h0 && c.h <= 0.32*h0) kill = true;          // long underline
+    else if(c.h >= 3.0*h0 && c.w <= 0.32*h0) kill = true;      // long vertical stroke
+    else if(c.w >= 2.1*h0 && c.h >= 2.1*h0 && fill < 0.24) kill = true; // big circle / box
+    else if(c.w >= 3.0*h0 && c.h >= 3.0*h0 && fill < 0.15 && c.area < N*0.02) kill = true; // sprawling scribble
+    if(kill){ rm[c.id] = 1; hits++; }
+  }
+  if(!hits) return null;
+
+  const kill = new Uint8Array(N);
+  for(let i=0;i<N;i++) if(mask[i] && rm[label[i]]) kill[i] = 1;
+  return {kill, hits};
+}
+
+function tone(norm, o){
+  const W = norm.width, H = norm.height, N = W*H;
+  const nd = c2(norm).getImageData(0,0,W,H);
+  const s = nd.data;
+
+  const cs = o.color/100;
+  const satCut = 0.09 + (1-cs)*0.30;
+  const R=new Uint8Array(N), G=new Uint8Array(N), B=new Uint8Array(N), L=new Uint8Array(N);
+  const Lraw=new Uint8Array(N), binOf=new Uint8Array(N);
+  const hist = new Uint32Array(256);
+  const histC = new Uint32Array(12*256);
+
+  // --- pass 1: 색 계열(12 hue)별 밝기 분포 ---
+  for(let i=0,p2=0; p2<N; i+=4,p2++){
+    const r=s[i], g=s[i+1], b=s[i+2];
+    const mx = r>g ? (r>b?r:b) : (g>b?g:b);
+    const mn = r<g ? (r<b?r:b) : (g<b?g:b);
+    const l = 0.299*r + 0.587*g + 0.114*b;
+    Lraw[p2] = l; hist[l|0]++;
+    binOf[p2] = 255;
+    if(cs>0.001 && mx-mn > 8 && mx>0 && (mx-mn)/mx > satCut){
+      let h;
+      const d456 = mx-mn;
+      if(mx===r) h = 60*(((g-b)/d456)%6);
+      else if(mx===g) h = 60*(((b-r)/d456)+2);
+      else h = 60*(((r-g)/d456)+4);
+      if(h<0) h += 360;
+      const bi = Math.floor(h/30)%12;
+      binOf[p2] = bi;
+      histC[bi*256 + (l|0)]++;
+    }
+  }
+
+  // 계열별로 잉크의 밝기 하한·상한 → 형광펜 밑 인쇄 복원
+  const blo=new Float32Array(12), bhi=new Float32Array(12), buse=new Uint8Array(12);
+  for(let bi=0;bi<12;bi++){
+    let total=0;
+    for(let v=0;v<256;v++) total += histC[bi*256+v];
+    if(total < 60){ buse[bi]=0; continue; }
+    const p2t = total*0.02, p50t = total*0.5, p98t = total*0.98;
+    let acc=0, lv=0, hv=255, mv=255;
+    for(let v=0;v<256;v++){ acc += histC[bi*256+v]; if(acc>=p2t){ lv=v; break; } }
+    acc=0;
+    for(let v=0;v<256;v++){ acc += histC[bi*256+v]; if(acc>=p50t){ mv=v; break; } }
+    acc=0;
+    for(let v=0;v<256;v++){ acc += histC[bi*256+v]; if(acc>=p98t){ hv=v; break; } }
+    blo[bi]=lv; bhi[bi]=hv;
+    let brightN = 0;
+    for(let v=200;v<256;v++) brightN += histC[bi*256+v];
+    const brightFrac = brightN/total;
+    // 잉크 자체가 밝은 계열(형광펜)일 때만 밑글씨 복원 모드
+    buse[bi] = (total>=200 && hv-lv >= 45 && brightFrac >= 0.25) ? 1 : 0;
+  }
+
+  // --- pass 2: 색 제거(또는 밑글씨 복원) ---
+  for(let i=0,p2=0; p2<N; i+=4,p2++){
+    let r=s[i], g=s[i+1], b=s[i+2];
+    let l = Lraw[p2];
+    const bi = binOf[p2];
+    if(bi !== 255){
+      const mx = r>g ? (r>b?r:b) : (g>b?g:b);
+      const mn = r<g ? (r<b?r:b) : (g<b?g:b);
+      const sat = mx>0 ? (mx-mn)/mx : 0;
+      let t = (sat-satCut)/0.12; if(t>1) t=1;
+      const amt = cs * t*t*(3-2*t);
+      if(buse[bi]){
+        const span2 = Math.max(1, bhi[bi]-blo[bi]);
+        let nl = 255*(l-blo[bi])/span2;
+        if(nl<0) nl=0; else if(nl>255) nl=255;
+        r += (nl-r)*amt; g += (nl-g)*amt; b += (nl-b)*amt;
+        l += (nl-l)*amt;
+      }else{
+        r += (255-r)*amt; g += (255-g)*amt; b += (255-b)*amt;
+        l += (255-l)*amt;
+      }
+    }
+    R[p2]=r; G[p2]=g; B[p2]=b; L[p2]=l;
+  }
+
+  const otsuV = otsu(hist, N);
+  const protect = Math.min(135, Math.max(58, otsuV*0.72));
+  const wp = protect + (o.pencil/100)*(250-protect);
+
+  const Ln = new Uint8Array(N), F = new Uint8Array(N);
+  const hist2 = new Uint32Array(256);
+  const span = Math.max(1, wp-protect);
+  for(let i=0;i<N;i++){
+    const l = L[i];
+    let f = 0;
+    if(l > protect){
+      let t = (l-protect)/span; if(t>1) t=1;
+      f = t*t*(3-2*t);
+    }
+    F[i] = f*255;
+    const l2 = l + (255-l)*f;
+    Ln[i] = l2;
+    hist2[l2|0]++;
+  }
+
+  let T = otsu(hist2, N) + (o.contrast-50)*0.4;
+  T = Math.max(45, Math.min(215, T));
+  if(o.pencil < 6) T = Math.min(T, protect+6);
+
+  let kill = null;
+  if(o.stroke){
+    kill = strokeFilter(Ln, W, H, T);
+  }
+
+  const out = new ImageData(W,H), od = out.data;
+  if(o.mono){
+    for(let i=0,p2=0;p2<N;i+=4,p2++){
+      let v = (Ln[p2] < T) ? 0 : 255;
+      if(kill && kill.kill[p2]) v = 255;
+      od[i]=v; od[i+1]=v; od[i+2]=v; od[i+3]=255;
+    }
+  }else{
+    for(let i=0,p2=0;p2<N;i+=4,p2++){
+      if(kill && kill.kill[p2]){ od[i]=255; od[i+1]=255; od[i+2]=255; od[i+3]=255; continue; }
+      const f = F[p2]/255;
+      od[i]   = R[p2] + (255-R[p2])*f;
+      od[i+1] = G[p2] + (255-G[p2])*f;
+      od[i+2] = B[p2] + (255-B[p2])*f;
+      od[i+3] = 255;
+    }
+  }
+
+  const auto = nc(W,H); c2(auto).putImageData(out,0,0);
+
+  // restore source: same page, but with nothing removed except shadow
+  let restore;
+  if(o.mono){
+    const rd = new ImageData(W,H), rr = rd.data;
+    for(let i=0,p2=0;p2<N;i+=4,p2++){
+      const v = (L[p2] < T) ? 0 : 255;
+      rr[i]=v; rr[i+1]=v; rr[i+2]=v; rr[i+3]=255;
+    }
+    restore = nc(W,H); c2(restore).putImageData(rd,0,0);
+  }else{
+    const rd = new ImageData(W,H), rr = rd.data;
+    for(let i=0,p2=0;p2<N;i+=4,p2++){
+      rr[i]=R[p2]; rr[i+1]=G[p2]; rr[i+2]=B[p2]; rr[i+3]=255;
+    }
+    restore = nc(W,H); c2(restore).putImageData(rd,0,0);
+  }
+
+  return {auto, restore, otsu: otsuV, T, h0: kill ? kill.hits : 0,
+    dbg:{buse:Array.from(buse), blo:Array.from(blo), bhi:Array.from(bhi)}};
+}
+
+/* ============ page processing ============ */
+function computeAuto(p){
+  if(!p || !p.src) return;
+  const t0 = performance.now();
+  p.norm = flatField(p.src, O.shadow/100);
+  const r = tone(p.norm, O);
+  p.auto = r.auto;
+  p.restore = r.restore;
+  p.dbg = r.dbg;
+  p.ms = performance.now() - t0;
+}
+function processPage(p){
+  if(!p || !p.src) return;
+  computeAuto(p);
+  renderPage(p);
+}
+
+function pageDirtyAll(){
+  for(const p of S.pages) p.stale = true;
+}
+
+/* ============ ops / painting ============ */
+const dabC = nc(8,8);
+function paperColor(){ return "#ffffff"; }
+
+function paintDab(ctx, p, x, y, r, mode){
+  const d = Math.max(2, Math.round(r*2));
+  if(dabC.width !== d || dabC.height !== d){ dabC.width = d; dabC.height = d; }
+  const tc = dabC.getContext("2d");
+  tc.setTransform(1,0,0,1,0,0);
+  tc.globalCompositeOperation = "source-over";
+  tc.clearRect(0,0,d,d);
+  if(mode === "erase"){
+    tc.fillStyle = paperColor();
+    tc.beginPath(); tc.arc(d/2,d/2,d/2,0,6.2832); tc.fill();
+  }else{
+    const sx = Math.round(x-r), sy = Math.round(y-r);
+    tc.save();
+    tc.beginPath(); tc.arc(d/2,d/2,d/2,0,6.2832); tc.clip();
+    tc.drawImage(p.restore, sx, sy, d, d, 0, 0, d, d);
+    tc.restore();
+  }
+  ctx.drawImage(dabC, Math.round(x-r), Math.round(y-r));
+}
+
+function paintOp(ctx, op, p){
+  if(op.t === "rect"){
+    const x = Math.min(op.x0,op.x1), y = Math.min(op.y0,op.y1);
+    const w = Math.abs(op.x1-op.x0), h = Math.abs(op.y1-op.y0);
+    if(w<1||h<1) return;
+    ctx.save();
+    if(op.m === "erase"){ ctx.fillStyle = paperColor(); ctx.fillRect(x,y,w,h); }
+    else { ctx.drawImage(p.restore, x,y,w,h, x,y,w,h); }
+    ctx.restore();
+    return;
+  }
+  const pts = op.pts;
+  if(!pts.length) return;
+  if(op.m === "erase"){
+    ctx.save();
+    ctx.strokeStyle = paperColor(); ctx.fillStyle = paperColor();
+    ctx.lineWidth = op.s; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if(pts.length === 1){ ctx.beginPath(); ctx.arc(pts[0][0],pts[0][1],op.s/2,0,6.2832); ctx.fill(); }
+    else{
+      ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
+      for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }else{
+    for(let i=0;i<pts.length;i++) paintDab(ctx,p,pts[i][0],pts[i][1],op.s/2,"restore");
+  }
+}
+
+/* ============ render ============ */
+function renderPage(p){
+  if(!p || !p.auto) return;
+  const W = p.auto.width, H = p.auto.height;
+  if(disp.width !== W || disp.height !== H){
+    disp.width = W; disp.height = H; ov.width = W; ov.height = H;
+  }
+  dctx.setTransform(1,0,0,1,0,0);
+  dctx.clearRect(0,0,W,H);
+  if(S.showSrc && p.src){
+    dctx.drawImage(p.src,0,0);
+  }else{
+    dctx.drawImage(p.auto,0,0);
+    for(let i=0;i<p.uidx;i++) paintOp(dctx,p.ops[i],p);
+  }
+  fit();
+  updateThumb(S.cur);
+  syncUndo();
+}
+
+function fit(){
+  const p = S.pages[S.cur];
+  if(!p || !p.auto) return;
+  const r = stage.getBoundingClientRect();
+  const pad = 14;
+  const s = Math.min((r.width-pad*2)/p.auto.width, (r.height-pad*2)/p.auto.height);
+  const w = Math.max(40, p.auto.width*s), h = Math.max(40, p.auto.height*s);
+  disp.style.width = w+"px"; disp.style.height = h+"px";
+  ov.style.width = w+"px"; ov.style.height = h+"px";
+  applyView();
+}
+function applyView(){
+  frame.style.transform = "translate(-50%,-50%) translate("+S.ox+"px,"+S.oy+"px) scale("+S.zoom+")";
+  zoomChip.style.display = (S.zoom>1.02) ? "block" : "none";
+}
+
+/* ============ pages ============ */
+function setPage(i){
+  if(i<0 || i>=S.pages.length) return;
+  const prev = S.pages[S.cur];
+  if(prev) prev.thumbDirty = true;
+  S.cur = i;
+  const p = S.pages[i];
+  S.zoom = 1; S.ox = 0; S.oy = 0;
+  emptyEl.style.display = "none";
+  if(!p.auto || p.stale){ busy("처리 중…"); p.stale = false; requestAnimationFrame(()=>{ processPage(p); busy(null); }); }
+  else renderPage(p);
+  updateStripActive();
+  pcount.textContent = (i+1)+" / "+S.pages.length;
+}
+
+function renderStrip(){
+  strip.innerHTML = "";
+  S.pages.forEach((p,i)=>{
+    const el = document.createElement("button");
+    el.className = "pg" + (i===S.cur?" active":"");
+    el.dataset.i = i;
+    const cv = document.createElement("canvas");
+    cv.width = 96; cv.height = 120;
+    el.appendChild(cv);
+    const n = document.createElement("span"); n.className="n"; n.textContent = i+1; el.appendChild(n);
+    strip.appendChild(el);
+    p.thumbCanvas = cv;
+    updateThumb(i);
+  });
+  const add = document.createElement("button");
+  add.className = "pgadd";
+  add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  add.setAttribute("aria-label","사진 추가");
+  add.onclick = ()=> $("#fileInput").click();
+  strip.appendChild(add);
+  emptyEl.style.display = S.pages.length ? "none" : "flex";
+  pcount.textContent = S.pages.length ? ((S.cur+1)+" / "+S.pages.length) : "0장";
+}
+
+function updateThumb(i){
+  const p = S.pages[i];
+  if(!p || !p.thumbCanvas) return;
+  const c = p.thumbCanvas.getContext("2d");
+  c.fillStyle = "#ffffff"; c.fillRect(0,0,96,120);
+  const src = (i===S.cur) ? disp : p.auto;
+  if(!src || !src.width) return;
+  const r = Math.min(96/src.width, 120/src.height);
+  const w = src.width*r, h = src.height*r;
+  c.imageSmoothingQuality = "high";
+  c.drawImage(src, (96-w)/2, (120-h)/2, w, h);
+}
+
+function updateStripActive(){
+  [...strip.querySelectorAll(".pg")].forEach(el=>{
+    el.classList.toggle("active", +el.dataset.i === S.cur);
+  });
+  const act = strip.querySelector(".pg.active");
+  if(act && act.scrollIntoView) act.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+
+/* ============ coordinate mapping ============ */
+function toImg(e){
+  const r = disp.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (disp.width / Math.max(1,r.width));
+  const y = (e.clientY - r.top) * (disp.height / Math.max(1,r.height));
+  return [x, y];
+}
+function clampPt(x,y){
+  return [Math.max(0,Math.min(disp.width,x)), Math.max(0,Math.min(disp.height,y))];
+}
+
+/* ============ pointer handling ============ */
+const P = new Map();
+let stroke = null, rect = null, pan = null, pinch = null, lastTap = 0;
+
+stage.addEventListener("pointerdown", e=>{
+  if(!S.pages.length || S.cur<0) return;
+  if(e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
+  try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+  P.set(e.pointerId, {x:e.clientX, y:e.clientY});
+
+  if(P.size === 2){ if(stroke) endStroke(); pinch = pinchStart(); pan = null; rect = null; return; }
+  if(P.size > 2) return;
+
+  const tool = (e.button === 1) ? "pan" : S.tool;
+  if(tool === "pan"){ pan = {x:e.clientX, y:e.clientY, ox:S.ox, oy:S.oy}; return; }
+  if(tool === "rect"){ const [x,y] = clampPt(...toImg(e)); rect = {x0:x,y0:y,x1:x,y1:y}; return; }
+  startStroke(e);
+});
+
+stage.addEventListener("pointermove", e=>{
+  if(!P.has(e.pointerId)) return;
+  P.set(e.pointerId, {x:e.clientX, y:e.clientY});
+
+  if(pinch && P.size >= 2){ doPinch(); return; }
+  if(pan){
+    S.ox = pan.ox + (e.clientX - pan.x);
+    S.oy = pan.oy + (e.clientY - pan.y);
+    applyView(); return;
+  }
+  if(rect){
+    const [x,y] = clampPt(...toImg(e)); rect.x1 = x; rect.y1 = y; drawRectPreview(); return;
+  }
+  if(stroke) extendStroke(e);
+}, {passive:true});
+
+function finish(e){
+  if(!P.has(e.pointerId)) return;
+  P.delete(e.pointerId);
+  if(P.size < 2){ pinch = null; }
+  if(P.size === 0){
+    if(stroke) endStroke();
+    if(rect) endRect();
+    if(pan) pan = null;
+  }
+}
+stage.addEventListener("pointerup", finish);
+stage.addEventListener("pointercancel", finish);
+stage.addEventListener("lostpointercapture", e=>{ if(P.has(e.pointerId)) finish(e); });
+
+function pinchStart(){
+  const a = [...P.values()];
+  const cx = (a[0].x+a[1].x)/2, cy = (a[0].y+a[1].y)/2;
+  return { d: Math.max(1, Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y)), z: S.zoom, ox: S.ox, oy: S.oy, cx, cy };
+}
+function doPinch(){
+  const a = [...P.values()];
+  const cx = (a[0].x+a[1].x)/2, cy = (a[0].y+a[1].y)/2;
+  const d = Math.max(1, Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y));
+  const z1 = Math.max(0.9, Math.min(8, pinch.z * d / pinch.d));
+  zoomAt(cx, cy, z1, pinch.ox, pinch.oy, pinch.z);
+}
+function zoomAt(sx, sy, z1, ox0, oy0, z0){
+  const r = stage.getBoundingClientRect();
+  const ccx = r.left + r.width/2, ccy = r.top + r.height/2;
+  const k = z1/z0;
+  S.zoom = z1;
+  S.ox = (sx - ccx) - k*((sx - ccx) - ox0);
+  S.oy = (sy - ccy) - k*((sy - ccy) - oy0);
+  applyView();
+}
+
+stage.addEventListener("wheel", e=>{
+  if(!S.pages.length) return;
+  e.preventDefault();
+  const z1 = Math.max(0.9, Math.min(8, S.zoom * Math.exp(-e.deltaY*0.0018)));
+  zoomAt(e.clientX, e.clientY, z1, S.ox, S.oy, S.zoom);
+}, {passive:false});
+
+stage.addEventListener("dblclick", ()=>{ S.zoom=1;S.ox=0;S.oy=0;applyView(); });
+
+/* touch double tap */
+let lastTapT = 0, lastTapXY = [0,0];
+strip.addEventListener("pointerup", ()=>{});
+function checkDoubleTap(e){
+  const now = Date.now();
+  if(now - lastTapT < 320 && Math.hypot(e.clientX-lastTapXY[0], e.clientY-lastTapXY[1]) < 26){
+    S.zoom=1;S.ox=0;S.oy=0;applyView(); lastTapT=0; return true;
+  }
+  lastTapT = now; lastTapXY = [e.clientX,e.clientY];
+  return false;
+}
+
+/* ============ stroke ============ */
+function startStroke(e){
+  const p = S.pages[S.cur]; if(!p || !p.auto) return;
+  const [x,y] = clampPt(...toImg(e));
+  stroke = { op:{ t:"brush", m:S.tool==="restore"?"restore":"erase", s:S.brush, pts:[[x,y]] }, last:[x,y] };
+  paintOp(dctx, {t:"brush", m:stroke.op.m, s:stroke.op.s, pts:[[x,y]]}, p);
+}
+function extendStroke(e){
+  const p = S.pages[S.cur]; if(!p) return;
+  const [x,y] = clampPt(...toImg(e));
+  const [lx,ly] = stroke.last;
+  const min = Math.max(1.2, stroke.op.s*0.16);
+  if(Math.hypot(x-lx,y-ly) < min) return;
+  stroke.op.pts.push([x,y]);
+  // incremental paint of this segment
+  if(stroke.op.m === "erase"){
+    dctx.save();
+    dctx.strokeStyle = paperColor(); dctx.lineWidth = stroke.op.s;
+    dctx.lineCap="round"; dctx.lineJoin="round";
+    dctx.beginPath(); dctx.moveTo(lx,ly); dctx.lineTo(x,y); dctx.stroke();
+    dctx.restore();
+  }else{
+    paintDab(dctx, p, x, y, stroke.op.s/2, "restore");
+  }
+  stroke.last = [x,y];
+}
+function endStroke(){
+  if(!stroke) return;
+  const p = S.pages[S.cur];
+  const op = stroke.op; stroke = null;
+  if(!p) return;
+  p.ops.length = p.uidx;
+  p.ops.push(op);
+  p.uidx = p.ops.length;
+  renderPage(p);
+}
+
+/* ============ rect ============ */
+function drawRectPreview(){
+  octx.setTransform(1,0,0,1,0,0);
+  octx.clearRect(0,0,ov.width,ov.height);
+  if(!rect) return;
+  const x = Math.min(rect.x0,rect.x1), y = Math.min(rect.y0,rect.y1);
+  const w = Math.abs(rect.x1-rect.x0), h = Math.abs(rect.y1-rect.y0);
+  octx.save();
+  octx.fillStyle = "rgba(224,169,74,.18)";
+  octx.fillRect(x,y,w,h);
+  octx.strokeStyle = "#e0a94a";
+  octx.lineWidth = Math.max(2, ov.width/560);
+  octx.setLineDash([ov.width/110, ov.width/180]);
+  octx.strokeRect(x,y,w,h);
+  octx.restore();
+}
+function endRect(){
+  const p = S.pages[S.cur];
+  const r = rect; rect = null;
+  octx.clearRect(0,0,ov.width,ov.height);
+  if(!p || !r) return;
+  if(Math.abs(r.x1-r.x0) < 4 && Math.abs(r.y1-r.y0) < 4) return;
+  p.ops.length = p.uidx;
+  p.ops.push({t:"rect", m:S.tool==="restore"?"restore":"erase", x0:r.x0,y0:r.y0,x1:r.x1,y1:r.y1});
+  p.uidx = p.ops.length;
+  renderPage(p);
+}
+
+/* ============ undo / redo ============ */
+function undo(){
+  const p = S.pages[S.cur]; if(!p || p.uidx<=0) return;
+  p.uidx--; renderPage(p);
+}
+function redo(){
+  const p = S.pages[S.cur]; if(!p || p.uidx>=p.ops.length) return;
+  p.uidx++; renderPage(p);
+}
+function syncUndo(){
+  const p = S.pages[S.cur];
+  $("#undoBtn").disabled = !p || p.uidx<=0;
+  $("#redoBtn").disabled = !p || p.uidx>=p.ops.length;
+  const u2 = $("#undoBtn2"); if(u2) u2.disabled = !p || p.uidx<=0;
+}
+
+/* ============ export ============ */
+function flatten(p, maxW){
+  const c = nc(p.auto.width, p.auto.height), x = c.getContext("2d");
+  x.drawImage(p.auto,0,0);
+  for(let i=0;i<p.uidx;i++) paintOp(x,p.ops[i],p);
+  return c;
+}
+function blobOf(canvas, type, q){
+  return new Promise(res=>{
+    if(canvas.toBlob) canvas.toBlob(b=>res(b), type, q);
+    else{
+      const d = canvas.toDataURL(type, q);
+      const bin = atob(d.split(",")[1]); const u = new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+      res(new Blob([u],{type}));
+    }
+  });
+}
+function download(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+async function savePng(){
+  const p = S.pages[S.cur]; if(!p) return;
+  busy("이미지 만드는 중…");
+  try{
+    const c = flatten(p);
+    const blob = await blobOf(c, "image/png");
+    const d = new Date();
+    const name = "scan-clean-"+(S.cur+1)+"-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".png";
+    download(blob, name);
+    toast("PNG 저장 — 공유 시트에서 저장하세요");
+  }catch(e){ console.warn(e); toast("PNG 생성 실패"); }
+  busy(null);
+}
+
+function buildPDF(imgs){
+  const enc = new TextEncoder();
+  const parts = []; let len = 0;
+  const put = s => { const b = (typeof s === "string") ? enc.encode(s) : s; parts.push(b); len += b.length; };
+  put(new Uint8Array([0x25,0x50,0x44,0x46,0x2D,0x31,0x2E,0x34,0x0A,0x25,0xE2,0xE3,0xCF,0xD3,0x0A]));
+
+  const n = imgs.length;
+  const objCount = 2 + 3*n;
+  const offs = new Array(objCount+1).fill(0);
+  const startObj = num => { offs[num] = len; put(num+" 0 obj\n"); };
+  const endObj = () => put("endobj\n");
+
+  const PW = 595.28, PH = 841.89;
+  const kids = imgs.map((_,i)=> (3+3*i)+" 0 R").join(" ");
+  startObj(1); put("<< /Type /Catalog /Pages 2 0 R >>\n"); endObj();
+  startObj(2); put("<< /Type /Pages /Kids ["+kids+"] /Count "+n+" >>\n"); endObj();
+
+  imgs.forEach((im,i)=>{
+    const pn = 3+3*i, cn = 4+3*i, xn = 5+3*i;
+    const r = im.w/im.h;
+    let sw = PW, sh = PW/r;
+    if(sh > PH){ sh = PH; sw = PH*r; }
+    const x = (PW-sw)/2, y = (PH-sh)/2;
+    startObj(pn);
+    put("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+PW+" "+PH+"] /Resources << /XObject << /Im0 "+xn+" 0 R >> >> /Contents "+cn+" 0 R >>\n");
+    endObj();
+    const cs = "q\n"+sw.toFixed(2)+" 0 0 "+sh.toFixed(2)+" "+x.toFixed(2)+" "+y.toFixed(2)+" cm\n/Im0 Do\nQ\n";
+    const cbytes = enc.encode(cs);
+    startObj(cn); put("<< /Length "+cbytes.length+" >>\nstream\n"); put(cbytes); put("\nendstream\n"); endObj();
+    startObj(xn);
+    put("<< /Type /XObject /Subtype /Image /Width "+im.w+" /Height "+im.h+
+        " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+im.bytes.length+" >>\nstream\n");
+    put(im.bytes); put("\nendstream\n"); endObj();
+  });
+
+  const xrefPos = len;
+  let xref = "xref\n0 "+(objCount+1)+"\n0000000000 65535 f \n";
+  for(let i=1;i<=objCount;i++) xref += String(offs[i]).padStart(10,"0")+" 00000 n \n";
+  put(xref);
+  put("trailer\n<< /Size "+(objCount+1)+" /Root 1 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF\n");
+
+  const out = new Uint8Array(len); let o = 0;
+  for(const p of parts){ out.set(p,o); o += p.length; }
+  return out;
+}
+
+async function savePdf(){
+  if(!S.pages.length) return;
+  busy("PDF 만드는 중…");
+  try{
+    const imgs = [];
+    for(const p of S.pages){
+      if(!p.auto) computeAuto(p);
+      if(!p.auto) continue;
+      const c = flatten(p);
+      const blob = await blobOf(c, "image/jpeg", 0.9);
+      const buf2 = new Uint8Array(await blob.arrayBuffer());
+      imgs.push({bytes:buf2, w:c.width, h:c.height});
+    }
+    const pdf = buildPDF(imgs);
+    const d = new Date();
+    const name = "scan-clean-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".pdf";
+    download(new Blob([pdf],{type:"application/pdf"}), name);
+    toast("PDF 저장 — "+imgs.length+"장");
+  }catch(e){ console.warn(e); toast("PDF 생성 실패"); }
+  busy(null);
+}
+
+/* ============ toast / busy ============ */
+let toastT = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastT);
+  toastT = setTimeout(()=>toastEl.classList.remove("show"), 2200);
+}
+function busy(msg){
+  if(msg){ busyEl.textContent = msg; busyEl.style.display = "block"; }
+  else busyEl.style.display = "none";
+}
+
+/* ============ UI wiring ============ */
+$("#pickBtn").onclick = ()=> $("#fileInput").click();
+$("#camBtn").onclick = ()=> $("#camInput").click();
+$("#fileInput").onchange = e=>{ addFiles(e.target.files); e.target.value=""; };
+$("#camInput").onchange = e=>{ addFiles(e.target.files); e.target.value=""; };
+
+/* tabs */
+document.querySelectorAll("#tabs button").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on", x===b));
+    document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on", s.dataset.tab===b.dataset.tab));
+    S.tab = b.dataset.tab;
+  };
+});
+
+/* mode */
+document.querySelectorAll("#modeSeg button").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.toggle("on", x===b));
+    O.mono = b.dataset.mode === "mono";
+    reprocess();
+  };
+});
+
+/* sliders */
+function bindSlider(id, key, vid){
+  const el = $(id);
+  const upd = ()=>{
+    O[key] = +el.value;
+    $(vid).textContent = el.value;
+    reprocessSoon();
+  };
+  el.addEventListener("input", upd);
+  el._sync = ()=>{ el.value = O[key]; $(vid).textContent = O[key]; };
+  return el;
+}
+const sShadow = bindSlider("#sShadow","shadow","#vShadow");
+const sColor  = bindSlider("#sColor","color","#vColor");
+const sPencil = bindSlider("#sPencil","pencil","#vPencil");
+
+const sBrush = $("#sBrush");
+sBrush.addEventListener("input", ()=>{ S.brush = +sBrush.value; $("#vBrush").textContent = sBrush.value; });
+
+$("#swStroke").onclick = function(){
+  O.stroke = !O.stroke;
+  this.classList.toggle("on", O.stroke);
+  this.setAttribute("aria-checked", O.stroke ? "true" : "false");
+  reprocess();
+};
+
+$("#resetAuto").onclick = ()=>{
+  O.shadow = 70; O.color = 80; O.pencil = 55; O.mono = true; O.stroke = true;
+  document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.toggle("on", x.dataset.mode==="mono"));
+  const sw = $("#swStroke"); sw.classList.add("on"); sw.setAttribute("aria-checked","true");
+  sShadow._sync(); sColor._sync(); sPencil._sync();
+  reprocess();
+};
+
+let procT = null;
+function reprocessSoon(){
+  if(!S.pages.length) return;
+  busy("처리 중…");
+  clearTimeout(procT);
+  procT = setTimeout(()=>{ reprocess(); }, 170);
+}
+function reprocess(){
+  clearTimeout(procT);
+  if(S.cur<0) return;
+  const p = S.pages[S.cur];
+  if(!p || !p.src){ busy(null); return; }
+  busy("처리 중…");
+  requestAnimationFrame(()=>{
+    try{ processPage(p); }catch(e){ console.warn(e); toast("처리 중 오류"); }
+    busy(null);
+    pageDirtyAll();
+  });
+}
+
+/* tools */
+document.querySelectorAll("#toolSeg button").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll("#toolSeg button").forEach(x=>x.classList.toggle("on", x===b));
+    S.tool = b.dataset.tool;
+  };
+});
+
+/* header */
+$("#undoBtn").onclick = undo;
+$("#redoBtn").onclick = redo;
+$("#undoBtn2").onclick = undo;
+$("#clearOps").onclick = ()=>{
+  const p = S.pages[S.cur]; if(!p) return;
+  p.ops = []; p.uidx = 0; renderPage(p); toast("손편집을 지웠습니다");
+};
+
+const cmp = $("#cmpBtn");
+function cmpOn(){ S.showSrc = true; cmp.classList.add("on"); const p=S.pages[S.cur]; if(p) renderPage(p); }
+function cmpOff(){ if(!S.showSrc) return; S.showSrc = false; cmp.classList.remove("on"); const p=S.pages[S.cur]; if(p) renderPage(p); }
+cmp.addEventListener("pointerdown", e=>{ e.preventDefault(); cmpOn(); });
+["pointerup","pointercancel","pointerleave"].forEach(t=>cmp.addEventListener(t, cmpOff));
+
+/* save */
+$("#savePng").onclick = savePng;
+$("#savePdf").onclick = savePdf;
+$("#rotBtn").onclick = ()=>{
+  const p = S.pages[S.cur]; if(!p) return;
+  p.rot = (p.rot + 90) % 360;
+  buildSrc(p);
+  p.ops = []; p.uidx = 0;
+  S.zoom = 1; S.ox = 0; S.oy = 0;
+  busy("처리 중…");
+  requestAnimationFrame(()=>{ processPage(p); busy(null); renderStrip(); updateStripActive(); });
+};
+$("#delBtn").onclick = ()=>{
+  if(!S.pages.length) return;
+  S.pages.splice(S.cur,1);
+  if(!S.pages.length){ S.cur = -1; dctx.clearRect(0,0,disp.width,disp.height); }
+  else S.cur = Math.min(S.cur, S.pages.length-1);
+  renderStrip();
+  if(S.cur>=0) setPage(S.cur);
+  else { pcount.textContent="0장"; emptyEl.style.display="flex"; }
+};
+zoomChip.onclick = ()=>{ S.zoom=1;S.ox=0;S.oy=0;applyView(); };
+
+/* stage resize */
+let rT = null;
+window.addEventListener("resize", ()=>{ clearTimeout(rT); rT = setTimeout(fit, 120); });
+if(window.ResizeObserver){
+  const ro = new ResizeObserver(()=>{ clearTimeout(rT); rT = setTimeout(fit, 60); });
+  ro.observe(stage);
+}
+
+/* prevent iOS page zoom gestures */
+document.addEventListener("gesturestart", e=>e.preventDefault());
+
+/* double tap on stage (touch) */
+stage.addEventListener("pointerup", e=>{
+  if(e.pointerType === "touch" && !stroke && !rect) checkDoubleTap(e);
+});
+
+/* expose a tiny debug hook for automated checks */
+window.__scanner = {
+  get pages(){ return S.pages; },
+  get cur(){ return S.cur; },
+  get opt(){ return O; },
+  addFiles, reprocess, setPage, undo, redo,
+  savePng, savePdf, flatten,
+  setOpt(k,v){ O[k]=v; reprocess(); },
+  info(){ const p=S.pages[S.cur]; return p?{w:p.auto&&p.auto.width,h:p.auto&&p.auto.height,ops:p.ops.length,uidx:p.uidx,mode:O.mono?"mono":"color",ms:p.ms}:null; }
+};
+
+})();
+</script>
+</body>
+</html>
