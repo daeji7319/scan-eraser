@@ -113,6 +113,22 @@ header{
 }
 #toast.show{opacity:1;transform:translate(-50%,0)}
 
+#sheet{
+  position:fixed;inset:0;z-index:30;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,.55);padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom));
+}
+#sheet.show{display:flex}
+.sheetCard{
+  width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);
+  border-radius:18px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);
+}
+.sheetTitle{font-size:15px;font-weight:750;margin-bottom:3px}
+.sheetSub{font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5}
+#sheetImg{max-width:100%;max-height:180px;object-fit:contain;border-radius:10px;border:1px solid var(--line);margin-bottom:12px;display:none;background:#fff}
+#sheetSave{margin-bottom:8px}
+#sheetSave,#sheetClose{width:100%}
+a.btn{text-decoration:none}
+
 /* ---------- page strip ---------- */
 #stripWrap{flex:0 0 auto;border-top:1px solid var(--line);background:var(--bg)}
 #strip{
@@ -321,6 +337,16 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:3px solid var(
         <p class="note"><b>흑백 문서</b>는 파일이 작고 인쇄가 깔끔합니다. 사진을 여러 장 넣으면 PDF 한 파일로 묶입니다.</p>
       </section>
 
+    </div>
+  </div>
+
+  <div id="sheet" aria-hidden="true">
+    <div class="sheetCard">
+      <div class="sheetTitle" id="sheetTitle">저장 준비 완료</div>
+      <div class="sheetSub" id="sheetSub">아이폰은 공유 시트에서 ‘이미지 저장’을 누르세요.</div>
+      <img id="sheetImg" alt="결과 미리보기">
+      <a class="btn" id="sheetSave" download>저장하기</a>
+      <button class="btn ghost" id="sheetClose">닫기</button>
     </div>
   </div>
 </div>
@@ -1116,6 +1142,38 @@ function download(blob, name){
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 
+/* 저장 확인 시트 — 웹뷰(아이폰·안드로이드)에서도 확실히 저장되도록 사용자가 직접 누른다 */
+const sheet = $("#sheet"), sheetSave = $("#sheetSave"), sheetImg = $("#sheetImg");
+let sheetUrl = null, sheetImgUrl = null;
+function showSheet(blob, name, title, sub, previewBlob){
+  if(sheetUrl) URL.revokeObjectURL(sheetUrl);
+  if(sheetImgUrl){ URL.revokeObjectURL(sheetImgUrl); sheetImgUrl = null; }
+  sheetUrl = URL.createObjectURL(blob);
+  sheetSave.href = sheetUrl;
+  sheetSave.download = name;
+  $("#sheetTitle").textContent = title;
+  $("#sheetSub").textContent = sub;
+  if(previewBlob && /^image\//.test(previewBlob.type)){
+    sheetImgUrl = URL.createObjectURL(previewBlob);
+    sheetImg.src = sheetImgUrl;
+    sheetImg.style.display = "block";
+  }else{
+    sheetImg.removeAttribute("src");
+    sheetImg.style.display = "none";
+  }
+  sheet.classList.add("show");
+  sheet.setAttribute("aria-hidden","false");
+}
+function hideSheet(){
+  sheet.classList.remove("show");
+  sheet.setAttribute("aria-hidden","true");
+}
+$("#sheetClose").onclick = hideSheet;
+sheet.addEventListener("click", e=>{ if(e.target === sheet) hideSheet(); });
+sheetSave.addEventListener("click", ()=>{
+  setTimeout(()=>{ toast("저장했습니다"); hideSheet(); }, 600);
+});
+
 async function savePng(){
   const p = S.pages[S.cur]; if(!p) return;
   busy("이미지 만드는 중…");
@@ -1124,8 +1182,7 @@ async function savePng(){
     const blob = await blobOf(c, "image/png");
     const d = new Date();
     const name = "scan-clean-"+(S.cur+1)+"-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".png";
-    download(blob, name);
-    toast("PNG 저장 — 공유 시트에서 저장하세요");
+    showSheet(blob, name, "PNG 준비 완료", "아이폰은 공유 시트에서 ‘이미지 저장’을 누르세요.", blob);
   }catch(e){ console.warn(e); toast("PNG 생성 실패"); }
   busy(null);
 }
@@ -1192,8 +1249,7 @@ async function savePdf(){
     const pdf = buildPDF(imgs);
     const d = new Date();
     const name = "scan-clean-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".pdf";
-    download(new Blob([pdf],{type:"application/pdf"}), name);
-    toast("PDF 저장 — "+imgs.length+"장");
+    showSheet(new Blob([pdf],{type:"application/pdf"}), name, "PDF 준비 완료 · "+imgs.length+"장", "아이폰은 공유 시트에서 ‘파일에 저장’을 누르세요.", null);
   }catch(e){ console.warn(e); toast("PDF 생성 실패"); }
   busy(null);
 }
