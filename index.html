@@ -224,6 +224,24 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:3px solid var(
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--line);display:block}
 .dots i.on{background:var(--accent)}
 
+/* ---------- scan (corner) mode ---------- */
+#scanHint{
+  position:absolute;left:50%;top:10px;transform:translateX(-50%);
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  font-size:12px;font-weight:650;padding:7px 13px;border-radius:11px;
+  display:none;white-space:nowrap;box-shadow:var(--shade);z-index:8;pointer-events:none;
+}
+#scanBar{
+  position:absolute;left:0;right:0;bottom:0;display:none;gap:8px;z-index:8;
+  padding:12px 12px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--bg) 62%,transparent);
+}
+#scanBar .btn{height:46px}
+#scanBar .btn.ghost{flex:0 0 auto;padding:0 16px}
+body.scanning #scanHint{display:block}
+body.scanning #scanBar{display:flex}
+body.scanning #stripWrap,body.scanning #panelOuter,body.scanning #zoomChip,body.scanning #empty{display:none}
+
 /* ---------- wide ---------- */
 @media (min-width:680px){
   #app{max-width:520px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
@@ -253,7 +271,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:3px solid var(
       <div class="hold">
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="opacity:.55"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l4.5-4.5 3.5 3.5 3-3L21 16"/></svg>
         <h2>시험지·문제집 사진을 넣으세요</h2>
-        <p>색펜·형광펜·연필 필기를 지우고<br>깨끗한 백지 스캔본으로 만들어 드립니다.</p>
+        <p>색펜·형광펜·연필 필기를 지우고<br>깨끗한 백지 스캔본으로 만들어 드립니다.<br>비스듬히 찍혔으면 도구 → 스캔 펴기</p>
       </div>
       <button class="cta" id="pickBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M12 8v8"/></svg>
@@ -268,6 +286,13 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:3px solid var(
     <div id="busy">처리 중…</div>
     <button id="zoomChip">화면 맞춤</button>
     <div id="toast"></div>
+
+    <div id="scanHint">종이 네 모서리를 끌어 맞추세요</div>
+    <div id="scanBar">
+      <button class="btn ghost" id="scanCancel">취소</button>
+      <button class="btn ghost" id="scanReset">초기화</button>
+      <button class="btn" id="scanApply">펴기 적용</button>
+    </div>
   </div>
 
   <div id="stripWrap"><div id="strip"></div></div>
@@ -291,6 +316,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:3px solid var(
         <div class="row"><div class="lbl">그림자</div><input type="range" id="sShadow" min="0" max="100" value="70"><div class="val" id="vShadow">70</div></div>
         <div class="row"><div class="lbl">색펜·형광</div><input type="range" id="sColor" min="0" max="100" value="80"><div class="val" id="vColor">80</div></div>
         <div class="row"><div class="lbl">연필</div><input type="range" id="sPencil" min="0" max="100" value="55"><div class="val" id="vPencil">55</div></div>
+        <div class="row"><div class="lbl">선명도</div><input type="range" id="sSharp" min="0" max="100" value="45"><div class="val" id="vSharp">45</div></div>
         <div class="swrow">
           <div class="txt"><div class="t1">볼펜·밑줄 지우기</div><div class="t2">인쇄보다 긴 선·동그라미를 지웁니다</div></div>
           <button class="switch on" id="swStroke" role="switch" aria-checked="true" aria-label="볼펜·밑줄 지우기"></button>
@@ -300,6 +326,12 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:3px solid var(
 
       <!-- 도구 -->
       <section class="tab" data-tab="tool">
+        <div class="btnrow" style="margin-bottom:10px">
+          <button class="btn" id="scanBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9"/><path d="M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9"/><path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M9.5 8.5h5l-1 7h-5z" transform="rotate(-6 12 12)"/></svg>
+            스캔 펴기 · 종이 모서리 맞추기
+          </button>
+        </div>
         <div class="seg" id="toolSeg">
           <button data-tool="erase" class="on">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M15.5 3.5 20.5 8.5 10 19H5v-5z"/><path d="M9 10l5 5"/></svg>지우개</button>
@@ -365,14 +397,15 @@ const dctx = disp.getContext("2d"), octx = ov.getContext("2d");
 const strip = $("#strip"), pcount = $("#pcount"), emptyEl = $("#empty");
 const busyEl = $("#busy"), toastEl = $("#toast"), zoomChip = $("#zoomChip");
 
-const MAXDIM = 1800;
+const MAXDIM = 2600;      // 원본 보관 상한 (장변)
+const PREVDIM = 1400;     // 화면·슬라이더 조정용 프리뷰 상한
 
 /* ============ state ============ */
 const S = {
   pages: [], cur: -1, tool: "erase", brush: 44,
-  zoom: 1, ox: 0, oy: 0, showSrc: false, tab: "auto"
+  zoom: 1, ox: 0, oy: 0, showSrc: false, tab: "auto", scan: null
 };
-const O = { shadow: 70, color: 80, pencil: 55, mono: true, stroke: true, contrast: 50 };
+const O = { shadow: 70, color: 80, pencil: 55, mono: true, stroke: true, contrast: 50, sharp: 45 };
 
 /* ============ canvas helpers ============ */
 function nc(w,h){ const c=document.createElement("canvas"); c.width=w; c.height=h; return c; }
@@ -405,7 +438,8 @@ async function addFiles(fileList){
       const raw = nc(w,h); const rc = raw.getContext("2d");
       rc.imageSmoothingQuality="high";
       rc.drawImage(bmp,0,0,w,h);
-      const p = { raw, rot:0, src:null, norm:null, auto:null, restore:null, ops:[], uidx:0 };
+      const p = { raw, rot:0, src:null, low:null, lowW:0, lowH:0, norm:null, auto:null, restore:null,
+        fauto:null, frestore:null, geoUndo:[], geoRedo:[], ops:[], uidx:0 };
       buildSrc(p);
       S.pages.push(p);
     }catch(err){ console.warn(err); toast("일부 사진을 열지 못했습니다"); }
@@ -413,16 +447,33 @@ async function addFiles(fileList){
   busy(null);
   renderStrip();
   if(S.pages.length) setPage(S.pages.length-1);
+  if(files.length) toast("비스듬히 찍혔으면 도구 → 스캔 펴기");
 }
 
 /* ============ geometry ============ */
 function buildSrc(p){
   const r = ((p.rot%360)+360)%360;
   const w = p.raw.width, h = p.raw.height;
+  p.low = null;
+  if(r === 0){ p.src = p.raw; return; }
   const nw = (r%180===0)? w : h, nh = (r%180===0)? h : w;
   const c = nc(nw,nh), x = c.getContext("2d");
   x.save(); x.translate(nw/2,nh/2); x.rotate(r*Math.PI/180); x.drawImage(p.raw,-w/2,-h/2); x.restore();
   p.src = c;
+}
+
+/* 화면 조정용 축소본. 고해상도 원본은 저장할 때만 처리한다 */
+function lowSrc(p){
+  const s = p.src;
+  const k = Math.min(1, PREVDIM/Math.max(s.width,s.height));
+  if(k >= 1) return s;
+  if(p.low && p.lowW === s.width && p.lowH === s.height) return p.low;
+  const w = Math.max(1,Math.round(s.width*k)), h = Math.max(1,Math.round(s.height*k));
+  const c = nc(w,h), x = c.getContext("2d");
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+  x.drawImage(s,0,0,w,h);
+  p.low = c; p.lowW = s.width; p.lowH = s.height;
+  return c;
 }
 
 /* ============ shadow / paper normalisation ============ */
@@ -535,6 +586,48 @@ function flatField(src, strength){
   return out;
 }
 
+/* ============ sharpening (unsharp mask) ============ */
+function unsharp(src, amt){
+  const W = src.width, H = src.height;
+  const sd = c2(src).getImageData(0,0,W,H);
+  const s = sd.data;
+  const tmp = new Uint8ClampedArray(s.length);
+  // horizontal [1 2 1]/4
+  for(let y=0;y<H;y++){
+    const row = y*W*4;
+    for(let x=0;x<W;x++){
+      const i = row + x*4;
+      const ia = x>0 ? i-4 : i, ib = x<W-1 ? i+4 : i;
+      tmp[i]   = (s[ia]   + 2*s[i]   + s[ib])*0.25;
+      tmp[i+1] = (s[ia+1] + 2*s[i+1] + s[ib+1])*0.25;
+      tmp[i+2] = (s[ia+2] + 2*s[i+2] + s[ib+2])*0.25;
+      tmp[i+3] = 255;
+    }
+  }
+  // vertical + high-pass combine
+  const out = new ImageData(W,H), o = out.data;
+  for(let y=0;y<H;y++){
+    const row = y*W*4;
+    const ua = y>0 ? row-W*4 : row, ub = y<H-1 ? row+W*4 : row;
+    for(let x=0;x<W;x++){
+      const i = row + x*4;
+      for(let ch=0;ch<3;ch++){
+        const blur = (tmp[ua+x*4+ch] + 2*tmp[i+ch] + tmp[ub+x*4+ch])*0.25;
+        let v = s[i+ch] + (amt*(s[i+ch]-blur));
+        o[i+ch] = v<0 ? 0 : v>255 ? 255 : v;
+      }
+      o[i+3] = 255;
+    }
+  }
+  const c = nc(W,H); c2(c).putImageData(out,0,0);
+  return c;
+}
+
+function prepNorm(src){
+  const norm = flatField(src, O.shadow/100);
+  return O.sharp > 0.5 ? unsharp(norm, (O.sharp/100)*1.6) : norm;
+}
+
 /* ============ tone mapping + ink analysis ============ */
 function otsu(hist, total){
   let sum=0; for(let i=0;i<256;i++) sum += i*hist[i];
@@ -552,10 +645,12 @@ function otsu(hist, total){
 
 function strokeFilter(Ln, W, H, maskT){
   const N = W*H;
+  // 해상도에 따라 절대 크기 기준을 비례 조정 (프리뷰·풀해상도 결과 일치)
+  const sc = Math.min(W,H)/1350;
   const mask = new Uint8Array(N);
   let ink = 0;
   for(let i=0;i<N;i++){ if(Ln[i]<maskT){ mask[i]=1; ink++; } }
-  if(ink < 240 || ink > N*0.55) return null;
+  if(ink < 240*sc*sc || ink > N*0.55) return null;
 
   if(!buf.label || buf.label.length < N){ buf.label = new Int32Array(N); buf.stack = new Int32Array(N); }
   const label = buf.label, stack = buf.stack;
@@ -584,12 +679,12 @@ function strokeFilter(Ln, W, H, maskT){
 
   const hs = [];
   for(const c of comps){
-    if(c.area>=12 && c.h>=3 && c.h<=Math.min(H*0.35,140) && c.w<=W*0.6) hs.push(c.h);
+    if(c.area>=12*sc*sc && c.h>=3*sc && c.h<=Math.min(H*0.35,140*sc) && c.w<=W*0.6) hs.push(c.h);
   }
   if(hs.length < 15) return null;
   hs.sort((a,b)=>a-b);
   const h0 = hs[(hs.length>>1)];
-  if(h0 < 4) return null;
+  if(h0 < 4*sc) return null;
 
   const rm = new Uint8Array(id+1);
   let hits = 0;
@@ -764,12 +859,21 @@ function tone(norm, o){
 function computeAuto(p){
   if(!p || !p.src) return;
   const t0 = performance.now();
-  p.norm = flatField(p.src, O.shadow/100);
+  p.norm = prepNorm(lowSrc(p));
   const r = tone(p.norm, O);
   p.auto = r.auto;
   p.restore = r.restore;
   p.dbg = r.dbg;
+  p.fauto = null; p.frestore = null;
   p.ms = performance.now() - t0;
+}
+/* 저장용 풀해상도 처리 (원본 크기 그대로) */
+function computeFull(p){
+  if(p.fauto && p.frestore) return {auto:p.fauto, restore:p.frestore};
+  const norm = prepNorm(p.src);
+  const r = tone(norm, O);
+  p.fauto = r.auto; p.frestore = r.restore;
+  return {auto:p.fauto, restore:p.frestore};
 }
 function processPage(p){
   if(!p || !p.src) return;
@@ -785,7 +889,7 @@ function pageDirtyAll(){
 const dabC = nc(8,8);
 function paperColor(){ return "#ffffff"; }
 
-function paintDab(ctx, p, x, y, r, mode){
+function paintDab(ctx, scene, x, y, r, mode){
   const d = Math.max(2, Math.round(r*2));
   if(dabC.width !== d || dabC.height !== d){ dabC.width = d; dabC.height = d; }
   const tc = dabC.getContext("2d");
@@ -796,23 +900,24 @@ function paintDab(ctx, p, x, y, r, mode){
     tc.fillStyle = paperColor();
     tc.beginPath(); tc.arc(d/2,d/2,d/2,0,6.2832); tc.fill();
   }else{
-    const sx = Math.round(x-r), sy = Math.round(y-r);
+    const k = scene.k || 1;
     tc.save();
     tc.beginPath(); tc.arc(d/2,d/2,d/2,0,6.2832); tc.clip();
-    tc.drawImage(p.restore, sx, sy, d, d, 0, 0, d, d);
+    tc.drawImage(scene.restore, Math.round(x-r)*k, Math.round(y-r)*k, d*k, d*k, 0, 0, d, d);
     tc.restore();
   }
   ctx.drawImage(dabC, Math.round(x-r), Math.round(y-r));
 }
 
-function paintOp(ctx, op, p){
+function paintOp(ctx, op, scene){
   if(op.t === "rect"){
     const x = Math.min(op.x0,op.x1), y = Math.min(op.y0,op.y1);
     const w = Math.abs(op.x1-op.x0), h = Math.abs(op.y1-op.y0);
     if(w<1||h<1) return;
+    const k = scene.k || 1;
     ctx.save();
     if(op.m === "erase"){ ctx.fillStyle = paperColor(); ctx.fillRect(x,y,w,h); }
-    else { ctx.drawImage(p.restore, x,y,w,h, x,y,w,h); }
+    else { ctx.drawImage(scene.restore, x*k, y*k, w*k, h*k, x, y, w, h); }
     ctx.restore();
     return;
   }
@@ -830,9 +935,11 @@ function paintOp(ctx, op, p){
     }
     ctx.restore();
   }else{
-    for(let i=0;i<pts.length;i++) paintDab(ctx,p,pts[i][0],pts[i][1],op.s/2,"restore");
+    for(let i=0;i<pts.length;i++) paintDab(ctx,scene,pts[i][0],pts[i][1],op.s/2,"restore");
   }
 }
+
+function sceneOf(p){ return {restore:p.restore, k:1}; }
 
 /* ============ render ============ */
 function renderPage(p){
@@ -847,7 +954,8 @@ function renderPage(p){
     dctx.drawImage(p.src,0,0);
   }else{
     dctx.drawImage(p.auto,0,0);
-    for(let i=0;i<p.uidx;i++) paintOp(dctx,p.ops[i],p);
+    const scn = sceneOf(p);
+    for(let i=0;i<p.uidx;i++) paintOp(dctx,p.ops[i],scn);
   }
   fit();
   updateThumb(S.cur);
@@ -855,12 +963,17 @@ function renderPage(p){
 }
 
 function fit(){
-  const p = S.pages[S.cur];
-  if(!p || !p.auto) return;
+  let W, H;
+  if(S.scan){ W = S.scan.p.src.width; H = S.scan.p.src.height; }
+  else{
+    const p = S.pages[S.cur];
+    if(!p || !p.auto) return;
+    W = p.auto.width; H = p.auto.height;
+  }
   const r = stage.getBoundingClientRect();
   const pad = 14;
-  const s = Math.min((r.width-pad*2)/p.auto.width, (r.height-pad*2)/p.auto.height);
-  const w = Math.max(40, p.auto.width*s), h = Math.max(40, p.auto.height*s);
+  const s = Math.min((r.width-pad*2)/W, (r.height-pad*2)/H);
+  const w = Math.max(40, W*s), h = Math.max(40, H*s);
   disp.style.width = w+"px"; disp.style.height = h+"px";
   ov.style.width = w+"px"; ov.style.height = h+"px";
   applyView();
@@ -941,11 +1054,412 @@ function clampPt(x,y){
   return [Math.max(0,Math.min(disp.width,x)), Math.max(0,Math.min(disp.height,y))];
 }
 
+/* ============================================================
+   스캔 펴기 — 종이 모서리 감지 + 4점 보정 + 원근 변환
+   ============================================================ */
+function lineInt(l1, l2){
+  const [x1,y1] = l1.p, [dx1,dy1] = l1.d;
+  const [x2,y2] = l2.p, [dx2,dy2] = l2.d;
+  const den = dx1*dy2 - dy1*dx2;
+  if(Math.abs(den) < 1e-6) return null;
+  const t = ((x2-x1)*dy2 - (y2-y1)*dx2)/den;
+  return [x1+dx1*t, y1+dy1*t];
+}
+
+/* 경계점을 가장 가까운 변에 모아 직선을 피팅하고, 이웃한 두 직선의 교점을 모서리로 쓴다
+   (행별 min/max · 열별 min/max 로 뽑은 바깥 윤곽만 쓰므로 속 글씨 구명에 영향받지 않는다) */
+function refineQuad(pts, ox, oy){
+  const n = ox.length;
+  const lines = [];
+  for(let e=0;e<4;e++){
+    const a = pts[e], b = pts[(e+1)%4];
+    const dx = b[0]-a[0], dy = b[1]-a[1];
+    const L = Math.hypot(dx,dy) || 1;
+    const ux = dx/L, uy = dy/L;
+    const band = Math.max(2.5, L*0.12);
+    let pxs = [], pys = [];
+    for(let i=0;i<n;i++){
+      const vx = ox[i]-a[0], vy = oy[i]-a[1];
+      const t = (vx*ux + vy*uy)/L;
+      if(t < 0.08 || t > 0.92) continue;
+      if(Math.abs(-vx*uy + vy*ux) > band) continue;
+      pxs.push(ox[i]); pys.push(oy[i]);
+    }
+    if(pxs.length < 10){ lines.push(null); continue; }
+    let line = null;
+    for(let it=0; it<2; it++){
+      let cx = 0, cy = 0;
+      for(let i=0;i<pxs.length;i++){ cx += pxs[i]; cy += pys[i]; }
+      cx /= pxs.length; cy /= pys.length;
+      let sxx = 0, syy = 0, sxy = 0;
+      for(let i=0;i<pxs.length;i++){
+        const x = pxs[i]-cx, y = pys[i]-cy;
+        sxx += x*x; syy += y*y; sxy += x*y;
+      }
+      const th = 0.5*Math.atan2(2*sxy, sxx-syy);
+      let dx2 = Math.cos(th), dy2 = Math.sin(th);
+      if(dx2*ux + dy2*uy < 0){ dx2 = -dx2; dy2 = -dy2; }
+      line = {p:[cx,cy], d:[dx2,dy2], ok:Math.abs(dx2*ux + dy2*uy) > 0.6};
+      const keepX = [], keepY = [];
+      const lim = Math.max(1.8, L*0.022);
+      for(let i=0;i<pxs.length;i++){
+        const rx = pxs[i]-cx, ry = pys[i]-cy;
+        if(Math.abs(-rx*dy2 + ry*dx2) <= lim){ keepX.push(pxs[i]); keepY.push(pys[i]); }
+      }
+      if(keepX.length < 10 || keepX.length === pxs.length) break;
+      pxs = keepX; pys = keepY;
+    }
+    lines.push(line);
+  }
+  const out = [];
+  for(let i=0;i<4;i++){
+    const l1 = lines[(i+3)%4], l2 = lines[i];
+    const ip = (l1 && l2 && l1.ok && l2.ok) ? lineInt(l1,l2) : null;
+    out.push(ip || [pts[i][0], pts[i][1]]);
+  }
+  return out;
+}
+
+function detectQuad(src){
+  const W = src.width, H = src.height;
+  const m = 0.022;
+  const fallback = ()=>[[W*m,H*m],[W*(1-m),H*m],[W*(1-m),H*(1-m)],[W*m,H*(1-m)]];
+  try{
+    const maxD = 520;
+    const k = Math.min(1, maxD/Math.max(W,H));
+    const dw = Math.max(24, Math.round(W*k)), dh = Math.max(24, Math.round(H*k));
+    const c = nc(dw,dh), cx = c.getContext("2d",{willReadFrequently:true});
+    cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
+    cx.drawImage(src,0,0,dw,dh);
+    const dd = cx.getImageData(0,0,dw,dh).data;
+    const N = dw*dh;
+
+    const g = new Float32Array(N);
+    for(let i=0,p=0;p<N;i+=4,p++) g[p] = 0.299*dd[i] + 0.587*dd[i+1] + 0.114*dd[i+2];
+
+    // 3x3 평균 블러로 잡음·글자 무시
+    const bl = new Float32Array(N);
+    for(let y=0;y<dh;y++){
+      for(let x=0;x<dw;x++){
+        let s = 0, n = 0;
+        for(let yy=y-1;yy<=y+1;yy++){
+          if(yy<0||yy>=dh) continue;
+          for(let xx=x-1;xx<=x+1;xx++){
+            if(xx<0||xx>=dw) continue;
+            s += g[yy*dw+xx]; n++;
+          }
+        }
+        bl[y*dw+x] = s/n;
+      }
+    }
+
+    const hist = new Uint32Array(256);
+    for(let p=0;p<N;p++) hist[Math.min(255,Math.max(0,bl[p]|0))]++;
+    const T = otsu(hist, N);
+    const thr = Math.max(52, Math.min(246, T + 8));
+    const mask = new Uint8Array(N);
+    let bright = 0;
+    for(let p=0;p<N;p++){ if(bl[p] > thr){ mask[p] = 1; bright++; } }
+    const frac = bright/N;
+    if(frac < 0.10 || frac > 0.995) return fallback();
+
+    // 가장 큰 밝은 덩어리 = 종이
+    const lab = new Int32Array(N), st = new Int32Array(N);
+    let best = -1, bestA = 0, id = 0;
+    for(let p=0;p<N;p++){
+      if(!mask[p] || lab[p]) continue;
+      id++;
+      let sp = 0; st[sp++] = p; lab[p] = id;
+      let a = 0;
+      while(sp > 0){
+        const j = st[--sp]; a++;
+        const y = (j/dw)|0, x = j - y*dw;
+        if(x>0 && mask[j-1] && !lab[j-1]){ lab[j-1] = id; st[sp++] = j-1; }
+        if(x<dw-1 && mask[j+1] && !lab[j+1]){ lab[j+1] = id; st[sp++] = j+1; }
+        if(y>0 && mask[j-dw] && !lab[j-dw]){ lab[j-dw] = id; st[sp++] = j-dw; }
+        if(y<dh-1 && mask[j+dw] && !lab[j+dw]){ lab[j+dw] = id; st[sp++] = j+dw; }
+      }
+      if(a > bestA){ bestA = a; best = id; }
+    }
+    if(best < 0 || bestA < N*0.12 || bestA > N*0.997) return fallback();
+
+    let tl = null, tr = null, br = null, bl2 = null;
+    let tlV = 1e9, trV = -1e9, brV = -1e9, blV = 1e9;
+    // 바깥 윤곽점: 행별 왼/오른쪽 끝, 열별 위/아래 끝 (속 글씨 구명 무시)
+    const ox = [], oy = [];
+    for(let y=0;y<dh;y++){
+      let mn = -1, mx = -1;
+      for(let x=0;x<dw;x++){
+        if(lab[y*dw+x] === best){ if(mn < 0) mn = x; mx = x; }
+      }
+      if(mn >= 0){ ox.push(mn); oy.push(y); ox.push(mx); oy.push(y); }
+    }
+    for(let x=0;x<dw;x++){
+      let mn = -1, mx = -1;
+      for(let y=0;y<dh;y++){
+        if(lab[y*dw+x] === best){ if(mn < 0) mn = y; mx = y; }
+      }
+      if(mn >= 0){ ox.push(x); oy.push(mn); ox.push(x); oy.push(mx); }
+    }
+    for(let i=0;i<ox.length;i++){
+      const x = ox[i], y = oy[i];
+      const s1 = x+y, s2 = x-y;
+      if(s1 < tlV){ tlV = s1; tl = [x,y]; }
+      if(s1 > brV){ brV = s1; br = [x,y]; }
+      if(s2 > trV){ trV = s2; tr = [x,y]; }
+      if(s2 < blV){ blV = s2; bl2 = [x,y]; }
+    }
+    if(!tl || !tr || !br || !bl2) return fallback();
+
+    let q = refineQuad([tl,tr,br,bl2], ox, oy);
+    const sx = W/dw, sy = H/dh;
+    q = q.map(pt=>[pt[0]*sx, pt[1]*sy]);
+
+    // 검증: 볼록 사각형 + 면적 + 범위
+    const cross = (a,b,c)=> (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
+    let pos = 0, neg = 0;
+    for(let i=0;i<4;i++){
+      const v = cross(q[i], q[(i+1)%4], q[(i+2)%4]);
+      if(v > 0) pos++; else if(v < 0) neg++;
+    }
+    if(pos && neg) return fallback();
+    let area = 0;
+    for(let i=0;i<4;i++){ const j = (i+1)%4; area += q[i][0]*q[j][1] - q[j][0]*q[i][1]; }
+    area = Math.abs(area)/2;
+    if(area < W*H*0.14) return fallback();
+    for(const pt of q){
+      if(pt[0] < -W*0.06 || pt[0] > W*1.06 || pt[1] < -H*0.06 || pt[1] > H*1.06) return fallback();
+    }
+    return q;
+  }catch(err){ console.warn("detectQuad", err); return fallback(); }
+}
+
+/* (u,v) ∈ [0,1]² → 종이 네 점 으로 가는 호모그래피로 양선형 샘플링 */
+function straighten(src, quad){
+  const [tl,tr,br,bl] = quad;
+  const d = (a,b)=>Math.hypot(a[0]-b[0], a[1]-b[1]);
+  let Wo = Math.round(Math.max(d(tl,tr), d(bl,br)));
+  let Ho = Math.round(Math.max(d(tl,bl), d(tr,br)));
+  const lim = 3200/Math.max(Wo,Ho);
+  if(lim < 1){ Wo = Math.round(Wo*lim); Ho = Math.round(Ho*lim); }
+  Wo = Math.max(24,Wo); Ho = Math.max(24,Ho);
+
+  const x0=tl[0], y0=tl[1], x1=tr[0], y1=tr[1], x2=br[0], y2=br[1], x3=bl[0], y3=bl[1];
+  const dx1=x1-x2, dx2=x3-x2, dx3=x0-x1+x2-x3;
+  const dy1=y1-y2, dy2=y3-y2, dy3=y0-y1+y2-y3;
+  let A,B,C,D,E,F,G,H;
+  if(Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9){
+    A = x1-x0; B = x2-x1; C = x0;
+    D = y1-y0; E = y2-y1; F = y0; G = 0; H = 0;
+  }else{
+    const det = dx1*dy2 - dx2*dy1;
+    if(Math.abs(det) < 1e-9) return null;
+    G = (dx3*dy2 - dx2*dy3)/det;
+    H = (dx1*dy3 - dx3*dy1)/det;
+    A = x1-x0+G*x1; B = x3-x0+H*x3; C = x0;
+    D = y1-y0+G*y1; E = y3-y0+H*y3; F = y0;
+  }
+
+  const sw = src.width, sh = src.height;
+  const sd = c2(src).getImageData(0,0,sw,sh).data;
+  const out = nc(Wo,Ho), oc = out.getContext("2d",{willReadFrequently:true});
+  const img = oc.createImageData(Wo,Ho), od = img.data;
+  od.fill(255);
+  const xmax = sw-1.001, ymax = sh-1.001;
+  for(let y=0;y<Ho;y++){
+    const v = (y+0.5)/Ho;
+    const Gv = G*v, Hv = H*v + 1, Bv = B*v + C, Ev = E*v + F;
+    for(let x=0;x<Wo;x++){
+      const u = (x+0.5)/Wo;
+      const den = G*u + Hv;
+      let px2 = (A*u + Bv)/den;
+      let py2 = (D*u + Ev)/den;
+      if(px2 < 0) px2 = 0; else if(px2 > xmax) px2 = xmax;
+      if(py2 < 0) py2 = 0; else if(py2 > ymax) py2 = ymax;
+      const ix = px2|0, iy = py2|0;
+      const fx = px2-ix, fy = py2-iy;
+      const i00 = (iy*sw+ix)*4, i10 = i00+4, i01 = i00+sw*4, i11 = i01+4;
+      const w00 = (1-fx)*(1-fy), w10 = fx*(1-fy), w01 = (1-fx)*fy, w11 = fx*fy;
+      const o = (y*Wo+x)*4;
+      od[o]   = sd[i00]*w00   + sd[i10]*w10   + sd[i01]*w01   + sd[i11]*w11;
+      od[o+1] = sd[i00+1]*w00 + sd[i10+1]*w10 + sd[i01+1]*w01 + sd[i11+1]*w11;
+      od[o+2] = sd[i00+2]*w00 + sd[i10+2]*w10 + sd[i01+2]*w01 + sd[i11+2]*w11;
+      od[o+3] = 255;
+    }
+  }
+  oc.putImageData(img,0,0);
+  return out;
+}
+
+function enterScan(){
+  const p = S.pages[S.cur];
+  if(!p || !p.src){ toast("사진을 먼저 넣어 주세요"); return; }
+  if(S.scan) leaveScan(false);
+  S.zoom = 1; S.ox = 0; S.oy = 0;
+  S.scan = { p, drag:-1, quad:detectQuad(p.src), mag:null };
+  document.body.classList.add("scanning");
+  const W = p.src.width, H = p.src.height;
+  disp.width = W; disp.height = H; ov.width = W; ov.height = H;
+  dctx.setTransform(1,0,0,1,0,0);
+  dctx.clearRect(0,0,W,H);
+  dctx.drawImage(p.src,0,0);
+  fit(); drawScan();
+}
+function leaveScan(rerender){
+  const sc = S.scan;
+  S.scan = null;
+  document.body.classList.remove("scanning");
+  octx.setTransform(1,0,0,1,0,0);
+  octx.clearRect(0,0,ov.width,ov.height);
+  if(rerender !== false && sc && sc.p) renderPage(sc.p);
+}
+function drawScan(){
+  const sc = S.scan; if(!sc) return;
+  const W = ov.width, H = ov.height, q = sc.quad;
+  octx.setTransform(1,0,0,1,0,0);
+  octx.clearRect(0,0,W,H);
+
+  // 종이 바깥 어둡게
+  octx.save();
+  octx.fillStyle = "rgba(6,8,11,.55)";
+  octx.fillRect(0,0,W,H);
+  octx.globalCompositeOperation = "destination-out";
+  octx.beginPath();
+  octx.moveTo(q[0][0],q[0][1]);
+  for(let i=1;i<4;i++) octx.lineTo(q[i][0],q[i][1]);
+  octx.closePath(); octx.fill();
+  octx.restore();
+
+  const lw = Math.max(2, W/420);
+  octx.save();
+  octx.strokeStyle = "#e0a94a";
+  octx.lineWidth = lw; octx.lineJoin = "round";
+  octx.beginPath();
+  octx.moveTo(q[0][0],q[0][1]);
+  for(let i=1;i<4;i++) octx.lineTo(q[i][0],q[i][1]);
+  octx.closePath(); octx.stroke();
+
+  const hs = Math.max(8, W/80);
+  for(let i=0;i<4;i++){
+    const x = q[i][0], y = q[i][1];
+    if(i === sc.drag){
+      octx.beginPath(); octx.arc(x,y,hs*2.0,0,6.2832);
+      octx.fillStyle = "rgba(224,169,74,.28)"; octx.fill();
+    }
+    octx.beginPath(); octx.arc(x,y,hs*1.5,0,6.2832);
+    octx.fillStyle = "rgba(0,0,0,.35)"; octx.fill();
+    octx.beginPath(); octx.arc(x,y,hs,0,6.2832);
+    octx.fillStyle = "#ffffff"; octx.fill();
+    octx.lineWidth = lw; octx.strokeStyle = "#e0a94a"; octx.stroke();
+    octx.beginPath();
+    octx.moveTo(x-hs*0.45,y); octx.lineTo(x+hs*0.45,y);
+    octx.moveTo(x,y-hs*0.45); octx.lineTo(x,y+hs*0.45);
+    octx.lineWidth = Math.max(1, lw*0.8);
+    octx.strokeStyle = "#e0a94a"; octx.stroke();
+  }
+  octx.restore();
+
+  if(sc.mag) drawLoupe(sc.mag[0], sc.mag[1]);
+}
+
+/* 손가락에 가리지 않는 돋보기 */
+function drawLoupe(fx, fy){
+  const sc = S.scan; if(!sc) return;
+  const r = disp.getBoundingClientRect();
+  const scale = r.width/Math.max(1,disp.width);
+  const R = 46/scale;            // 화면 46px 반지름
+  const rise = 104/scale;
+  let cx = fx, cy = fy - rise;
+  if(cy - R < 2) cy = fy + rise;
+  cx = Math.max(R*1.15, Math.min(disp.width - R*1.15, cx));
+  cy = Math.max(R*1.05, Math.min(disp.height - R*1.05, cy));
+
+  const Z = 2.6, sw2 = (2*R)/Z;
+  octx.save();
+  octx.beginPath(); octx.arc(cx,cy,R,0,6.2832); octx.clip();
+  octx.fillStyle = "#ffffff"; octx.fillRect(cx-R,cy-R,2*R,2*R);
+  octx.imageSmoothingEnabled = true; octx.imageSmoothingQuality = "high";
+  octx.drawImage(disp, fx-sw2/2, fy-sw2/2, sw2, sw2, cx-R, cy-R, 2*R, 2*R);
+  octx.strokeStyle = "rgba(224,169,74,.95)";
+  octx.lineWidth = Math.max(1, R*0.035);
+  octx.beginPath();
+  octx.moveTo(cx-R,cy); octx.lineTo(cx-R*0.5,cy);
+  octx.moveTo(cx+R*0.5,cy); octx.lineTo(cx+R,cy);
+  octx.moveTo(cx,cy-R); octx.lineTo(cx,cy-R*0.5);
+  octx.moveTo(cx,cy+R*0.5); octx.lineTo(cx,cy+R);
+  octx.stroke();
+  octx.restore();
+
+  octx.beginPath(); octx.arc(cx,cy,R,0,6.2832);
+  octx.lineWidth = Math.max(2, R*0.05); octx.strokeStyle = "rgba(255,255,255,.92)"; octx.stroke();
+  octx.beginPath(); octx.arc(cx,cy,Math.max(1.5,R*0.028),0,6.2832);
+  octx.fillStyle = "#e0a94a"; octx.fill();
+}
+
+function scanDown(e){
+  const sc = S.scan; if(!sc) return;
+  const [x,y] = toImg(e);
+  const r = disp.getBoundingClientRect();
+  const scale = r.width/Math.max(1,disp.width);
+  const hit = Math.max(26/scale, Math.min(disp.width,disp.height)*0.05);
+  let best = -1, bd = 1e12;
+  for(let i=0;i<4;i++){
+    const dd = Math.hypot(sc.quad[i][0]-x, sc.quad[i][1]-y);
+    if(dd < bd){ bd = dd; best = i; }
+  }
+  if(bd <= hit){ sc.drag = best; sc.mag = [x,y]; drawScan(); }
+}
+function scanMove(e){
+  const sc = S.scan; if(!sc || sc.drag < 0) return;
+  const [x,y] = toImg(e);
+  const q = sc.quad[sc.drag];
+  q[0] = Math.max(-disp.width*0.05,  Math.min(disp.width*1.05, x));
+  q[1] = Math.max(-disp.height*0.05, Math.min(disp.height*1.05, y));
+  sc.mag = [x,y];
+  drawScan();
+}
+function scanUp(){
+  const sc = S.scan; if(!sc) return;
+  if(sc.drag >= 0){ sc.drag = -1; sc.mag = null; drawScan(); }
+}
+
+function applyScan(){
+  const sc = S.scan; if(!sc) return;
+  const p = sc.p;
+  busy("종이를 펴는 중…");
+  requestAnimationFrame(()=>{
+    try{
+      const out = straighten(p.src, sc.quad);
+      if(!out){ toast("모서리를 더 크게 잡아 주세요"); busy(null); return; }
+      p.geoUndo = p.geoUndo || [];
+      p.geoUndo.push({raw:p.raw, rot:p.rot, ops:p.ops.slice(), uidx:p.uidx});
+      if(p.geoUndo.length > 6) p.geoUndo.shift();
+      p.geoRedo = [];
+      p.raw = out; p.rot = 0; p.ops = []; p.uidx = 0;
+      p.low = null; p.fauto = null; p.frestore = null;
+      buildSrc(p);
+      leaveScan(false);
+      processPage(p);
+      renderStrip(); updateStripActive();
+      toast("종이를 반듯하게 폈습니다");
+    }catch(err){ console.warn(err); toast("펴기 실패"); }
+    busy(null);
+  });
+}
+
+
 /* ============ pointer handling ============ */
 const P = new Map();
 let stroke = null, rect = null, pan = null, pinch = null, lastTap = 0;
 
 stage.addEventListener("pointerdown", e=>{
+  if(S.scan){
+    if(e.target && e.target.closest && e.target.closest("button,a,input,label")) return;
+    try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+    P.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    scanDown(e);
+    return;
+  }
   if(!S.pages.length || S.cur<0) return;
   if(e.target && e.target.closest && e.target.closest("button,a,input,label")) return;
   if(e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
@@ -962,6 +1476,7 @@ stage.addEventListener("pointerdown", e=>{
 });
 
 stage.addEventListener("pointermove", e=>{
+  if(S.scan){ if(P.has(e.pointerId)) scanMove(e); return; }
   if(!P.has(e.pointerId)) return;
   P.set(e.pointerId, {x:e.clientX, y:e.clientY});
 
@@ -978,6 +1493,11 @@ stage.addEventListener("pointermove", e=>{
 }, {passive:true});
 
 function finish(e){
+  if(S.scan){
+    P.delete(e.pointerId);
+    scanUp();
+    return;
+  }
   if(!P.has(e.pointerId)) return;
   P.delete(e.pointerId);
   if(P.size < 2){ pinch = null; }
@@ -1039,7 +1559,7 @@ function startStroke(e){
   const p = S.pages[S.cur]; if(!p || !p.auto) return;
   const [x,y] = clampPt(...toImg(e));
   stroke = { op:{ t:"brush", m:S.tool==="restore"?"restore":"erase", s:S.brush, pts:[[x,y]] }, last:[x,y] };
-  paintOp(dctx, {t:"brush", m:stroke.op.m, s:stroke.op.s, pts:[[x,y]]}, p);
+  paintOp(dctx, {t:"brush", m:stroke.op.m, s:stroke.op.s, pts:[[x,y]]}, sceneOf(p));
 }
 function extendStroke(e){
   const p = S.pages[S.cur]; if(!p) return;
@@ -1056,7 +1576,7 @@ function extendStroke(e){
     dctx.beginPath(); dctx.moveTo(lx,ly); dctx.lineTo(x,y); dctx.stroke();
     dctx.restore();
   }else{
-    paintDab(dctx, p, x, y, stroke.op.s/2, "restore");
+    paintDab(dctx, sceneOf(p), x, y, stroke.op.s/2, "restore");
   }
   stroke.last = [x,y];
 }
@@ -1100,28 +1620,49 @@ function endRect(){
 }
 
 /* ============ undo / redo ============ */
+function geoRestore(p, dir){
+  const from = dir > 0 ? p.geoRedo : p.geoUndo;
+  const to   = dir > 0 ? p.geoUndo : p.geoRedo;
+  if(!from || !from.length) return false;
+  const st = from.pop();
+  to.push({raw:p.raw, rot:p.rot, ops:p.ops.slice(), uidx:p.uidx});
+  p.raw = st.raw; p.rot = st.rot; p.ops = st.ops; p.uidx = st.uidx;
+  p.low = null; p.fauto = null; p.frestore = null;
+  buildSrc(p);
+  processPage(p);
+  renderStrip(); updateStripActive();
+  return true;
+}
 function undo(){
-  const p = S.pages[S.cur]; if(!p || p.uidx<=0) return;
-  p.uidx--; renderPage(p);
+  const p = S.pages[S.cur]; if(!p) return;
+  if(p.uidx > 0){ p.uidx--; renderPage(p); return; }
+  if(p.geoUndo && p.geoUndo.length){ geoRestore(p,-1); toast("펴기 전으로 되돌렸습니다"); }
 }
 function redo(){
-  const p = S.pages[S.cur]; if(!p || p.uidx>=p.ops.length) return;
-  p.uidx++; renderPage(p);
+  const p = S.pages[S.cur]; if(!p) return;
+  if(p.uidx < p.ops.length){ p.uidx++; renderPage(p); return; }
+  if(p.geoRedo && p.geoRedo.length){ geoRestore(p,1); toast("다시 폈습니다"); }
 }
 function syncUndo(){
   const p = S.pages[S.cur];
-  $("#undoBtn").disabled = !p || p.uidx<=0;
-  $("#redoBtn").disabled = !p || p.uidx>=p.ops.length;
-  const u2 = $("#undoBtn2"); if(u2) u2.disabled = !p || p.uidx<=0;
+  const canUndo = !!(p && (p.uidx>0 || (p.geoUndo && p.geoUndo.length)));
+  const canRedo = !!(p && (p.uidx<p.ops.length || (p.geoRedo && p.geoRedo.length)));
+  $("#undoBtn").disabled = !canUndo;
+  $("#redoBtn").disabled = !canRedo;
+  const u2 = $("#undoBtn2"); if(u2) u2.disabled = !canUndo;
 }
 
 /* ============ export ============ */
-function flatten(p, maxW){
-  const c = nc(p.auto.width, p.auto.height), x = c.getContext("2d");
-  x.drawImage(p.auto,0,0);
-  for(let i=0;i<p.uidx;i++) paintOp(x,p.ops[i],p);
+function flattenAt(p, rauto, rrestore, k){
+  const c = nc(rauto.width, rauto.height), x = c.getContext("2d");
+  x.drawImage(rauto,0,0);
+  const scn = {restore:rrestore, k:k};
+  x.save(); x.scale(k,k);
+  for(let i=0;i<p.uidx;i++) paintOp(x,p.ops[i],scn);
+  x.restore();
   return c;
 }
+function flatten(p){ return flattenAt(p, p.auto, p.restore, 1); }
 function blobOf(canvas, type, q){
   return new Promise(res=>{
     if(canvas.toBlob) canvas.toBlob(b=>res(b), type, q);
@@ -1175,15 +1716,21 @@ sheetSave.addEventListener("click", ()=>{
   setTimeout(()=>{ toast("저장했습니다"); hideSheet(); }, 600);
 });
 
+function nextPaint(){ return new Promise(r=> requestAnimationFrame(()=> setTimeout(r, 16))); }
+
 async function savePng(){
   const p = S.pages[S.cur]; if(!p) return;
-  busy("이미지 만드는 중…");
+  busy("고해상도로 변환 중…");
   try{
-    const c = flatten(p);
+    await nextPaint();
+    const full = computeFull(p);
+    const c = flattenAt(p, full.auto, full.restore, full.auto.width/p.auto.width);
+    const W = c.width, H = c.height;
     const blob = await blobOf(c, "image/png");
     const d = new Date();
     const name = "scan-clean-"+(S.cur+1)+"-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".png";
-    showSheet(blob, name, "PNG 준비 완료", "아이폰은 공유 시트에서 ‘이미지 저장’을 누르세요.", blob);
+    showSheet(blob, name, "PNG 준비 완료 · "+W+"×"+H, "아이폰은 공유 시트에서 ‘이미지 저장’을 누르세요.", blob);
+    p.fauto = null; p.frestore = null;
   }catch(e){ console.warn(e); toast("PNG 생성 실패"); }
   busy(null);
 }
@@ -1236,21 +1783,26 @@ function buildPDF(imgs){
 
 async function savePdf(){
   if(!S.pages.length) return;
-  busy("PDF 만드는 중…");
+  busy("고해상도 PDF 만드는 중…");
   try{
+    await nextPaint();
     const imgs = [];
     for(const p of S.pages){
       if(!p.auto) computeAuto(p);
       if(!p.auto) continue;
-      const c = flatten(p);
-      const blob = await blobOf(c, "image/jpeg", 0.9);
+      const full = computeFull(p);
+      const c = flattenAt(p, full.auto, full.restore, full.auto.width/p.auto.width);
+      const blob = await blobOf(c, "image/jpeg", 0.94);
       const buf2 = new Uint8Array(await blob.arrayBuffer());
       imgs.push({bytes:buf2, w:c.width, h:c.height});
+      p.fauto = null; p.frestore = null;
     }
+    if(!imgs.length){ toast("PDF로 만들 페이지가 없습니다"); busy(null); return; }
     const pdf = buildPDF(imgs);
     const d = new Date();
     const name = "scan-clean-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".pdf";
-    showSheet(new Blob([pdf],{type:"application/pdf"}), name, "PDF 준비 완료 · "+imgs.length+"장", "아이폰은 공유 시트에서 ‘파일에 저장’을 누르세요.", null);
+    const mb = (pdf.length/1048576).toFixed(1);
+    showSheet(new Blob([pdf],{type:"application/pdf"}), name, "PDF 준비 완료 · "+imgs.length+"장 · "+mb+"MB", "아이폰은 공유 시트에서 ‘파일에 저장’을 누르세요.", null);
   }catch(e){ console.warn(e); toast("PDF 생성 실패"); }
   busy(null);
 }
@@ -1307,6 +1859,7 @@ function bindSlider(id, key, vid){
 const sShadow = bindSlider("#sShadow","shadow","#vShadow");
 const sColor  = bindSlider("#sColor","color","#vColor");
 const sPencil = bindSlider("#sPencil","pencil","#vPencil");
+const sSharp  = bindSlider("#sSharp","sharp","#vSharp");
 
 const sBrush = $("#sBrush");
 sBrush.addEventListener("input", ()=>{ S.brush = +sBrush.value; $("#vBrush").textContent = sBrush.value; });
@@ -1319,10 +1872,10 @@ $("#swStroke").onclick = function(){
 };
 
 $("#resetAuto").onclick = ()=>{
-  O.shadow = 70; O.color = 80; O.pencil = 55; O.mono = true; O.stroke = true;
+  O.shadow = 70; O.color = 80; O.pencil = 55; O.mono = true; O.stroke = true; O.sharp = 45;
   document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.toggle("on", x.dataset.mode==="mono"));
   const sw = $("#swStroke"); sw.classList.add("on"); sw.setAttribute("aria-checked","true");
-  sShadow._sync(); sColor._sync(); sPencil._sync();
+  sShadow._sync(); sColor._sync(); sPencil._sync(); sSharp._sync();
   reprocess();
 };
 
@@ -1370,6 +1923,11 @@ cmp.addEventListener("pointerdown", e=>{ e.preventDefault(); cmpOn(); });
 ["pointerup","pointercancel","pointerleave"].forEach(t=>cmp.addEventListener(t, cmpOff));
 
 /* save */
+$("#scanBtn").onclick = ()=> enterScan();
+$("#scanCancel").onclick = ()=> leaveScan(true);
+$("#scanReset").onclick = ()=>{ if(!S.scan) return; S.scan.quad = detectQuad(S.scan.p.src); drawScan(); toast("모서리를 다시 찾았습니다"); };
+$("#scanApply").onclick = applyScan;
+
 $("#savePng").onclick = savePng;
 $("#savePdf").onclick = savePdf;
 $("#rotBtn").onclick = ()=>{
@@ -1405,6 +1963,7 @@ document.addEventListener("gesturestart", e=>e.preventDefault());
 
 /* double tap on stage (touch) */
 stage.addEventListener("pointerup", e=>{
+  if(S.scan) return;
   if(e.pointerType === "touch" && !stroke && !rect) checkDoubleTap(e);
 });
 
@@ -1413,10 +1972,54 @@ window.__scanner = {
   get pages(){ return S.pages; },
   get cur(){ return S.cur; },
   get opt(){ return O; },
+  get scanState(){ return S.scan ? {quad:S.scan.quad, drag:S.scan.drag} : null; },
   addFiles, reprocess, setPage, undo, redo,
-  savePng, savePdf, flatten,
+  savePng, savePdf, flatten, flattenAt, computeFull,
   setOpt(k,v){ O[k]=v; reprocess(); },
-  info(){ const p=S.pages[S.cur]; return p?{w:p.auto&&p.auto.width,h:p.auto&&p.auto.height,ops:p.ops.length,uidx:p.uidx,mode:O.mono?"mono":"color",ms:p.ms}:null; }
+  enterScan, leaveScan, applyScan, detectQuad, straighten,
+  setQuad(q){ if(S.scan){ S.scan.quad = q; drawScan(); } },
+  info(){
+    const p = S.pages[S.cur];
+    if(!p) return null;
+    return { w:p.auto&&p.auto.width, h:p.auto&&p.auto.height, ops:p.ops.length, uidx:p.uidx,
+      mode:O.mono?"mono":"color", ms:p.ms, srcW:p.src.width, srcH:p.src.height,
+      rawW:p.raw.width, rawH:p.raw.height, sharp:O.sharp, geoUndo:(p.geoUndo||[]).length,
+      geoRedo:(p.geoRedo||[]).length };
+  },
+  fullDims(){
+    const p = S.pages[S.cur]; if(!p) return null;
+    const f = computeFull(p);
+    const d = {w:f.auto.width, h:f.auto.height, ratio:f.auto.width/f.auto.height};
+    p.fauto = null; p.frestore = null;
+    return d;
+  },
+  edgeEnergy(){
+    const p = S.pages[S.cur]; if(!p || !p.auto) return null;
+    const w = p.auto.width, h = p.auto.height;
+    const d = c2(p.auto).getImageData(0,0,w,h).data;
+    let s = 0, n = 0;
+    const lum = (x,y)=>{ const i=(y*w+x)*4; return 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; };
+    for(let y=1;y<h-1;y+=2){
+      for(let x=1;x<w-1;x+=2){
+        s += Math.abs(4*lum(x,y)-lum(x-1,y)-lum(x+1,y)-lum(x,y-1)-lum(x,y+1));
+        n++;
+      }
+    }
+    return n ? s/n : 0;
+  },
+  stats(){
+    const p = S.pages[S.cur]; if(!p || !p.auto) return null;
+    const w = p.auto.width, h = p.auto.height;
+    const d = c2(p.auto).getImageData(0,0,w,h).data;
+    let white = 0, ink = 0, sat = 0, total = w*h;
+    for(let i=0;i<d.length;i+=4){
+      const mx = Math.max(d[i],d[i+1],d[i+2]), mn = Math.min(d[i],d[i+1],d[i+2]);
+      if(mx > 200) white++;
+      if(mx < 110) ink++;
+      if(mx > 0 && (mx-mn)/mx > 0.22) sat++;
+    }
+    return {white:white/total, ink:ink/total, sat:sat/total};
+  }
 };
 
 })();
