@@ -1424,7 +1424,8 @@ function scanUp(){
 }
 
 function applyScan(){
-  const sc = S.scan; if(!sc) return;
+  const sc = S.scan; if(!sc || sc.busy) return;
+  sc.busy = true;
   const p = sc.p;
   busy("종이를 펴는 중…");
   requestAnimationFrame(()=>{
@@ -1433,7 +1434,7 @@ function applyScan(){
       if(!out){ toast("모서리를 더 크게 잡아 주세요"); busy(null); return; }
       p.geoUndo = p.geoUndo || [];
       p.geoUndo.push({raw:p.raw, rot:p.rot, ops:p.ops.slice(), uidx:p.uidx});
-      if(p.geoUndo.length > 6) p.geoUndo.shift();
+      if(p.geoUndo.length > 2) p.geoUndo.shift();
       p.geoRedo = [];
       p.raw = out; p.rot = 0; p.ops = []; p.uidx = 0;
       p.low = null; p.fauto = null; p.frestore = null;
@@ -1446,7 +1447,6 @@ function applyScan(){
     busy(null);
   });
 }
-
 
 /* ============ pointer handling ============ */
 const P = new Map();
